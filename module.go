@@ -4,6 +4,8 @@
 package native
 
 import (
+	"bytes"
+	_ "embed"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/target"
 )
@@ -14,8 +16,15 @@ func init() {
 	}
 }
 
+//go:embed module.json
+var packageManifest []byte
+
+type packageDescriptor struct{ module.Definition }
+
+func (packageDescriptor) PackageManifestData() []byte { return bytes.Clone(packageManifest) }
+
 func Module() module.Module {
-	return module.Definition{Key: "native", Catalogue: module.CatalogueMetadata{
+	definition := module.Definition{Key: "native", Catalogue: module.CatalogueMetadata{
 		Area: "platform", Kind: "target", Version: "0.1.0", Starter: ">=0.4.0", DefaultGroup: "platform",
 		Summary: "Run the same application through a configured native desktop entry point.", Vocabulary: "neutral",
 		Target: targetFiles(),
@@ -23,4 +32,5 @@ func Module() module.Module {
 			{Name: "NATIVE_SETTINGS"}, {Name: "NATIVE_MODE", Default: []byte(`"local"`)}, {Name: "NATIVE_REMOTE_URL"},
 		}, UI: map[string][]string{"react": {}},
 	}}
+	return packageDescriptor{definition}
 }

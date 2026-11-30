@@ -6,6 +6,8 @@ hooks, decorated application handler and embedded runner lifecycle. Ordinary web
 builds remain usable: `native.Module()` declares a target, while Wails imports
 exist only in the `native`-tagged `desktop` adapter and generated entry.
 
+The Go module pins core `v0.5.0`. Its package API supports the 0.5 and 0.6 runtime lines. Use a v0.6-compatible Gorazana CLI when installing this manifest, which declares its core range.
+
 ## Four configured modes
 
 | Mode | Backend | Data |
