@@ -1,0 +1,18 @@
+go version go1.26.11 linux/amd64
+v22.23.5
+(node:10) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+10.9.9
+{"cwd": "/workspace/scratch/d84a17434751/native-work/proofs/native-bench-final", "command": ["npm", "run", "lint"]}
+(node:22) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> lint
+> node scripts/n25-page-audit.mjs --lint
+
+(node:35) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+N25 CSS: 0 finding(s) in installed source
+
+EXIT_CODE=0

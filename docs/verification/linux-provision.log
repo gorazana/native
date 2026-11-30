@@ -1,0 +1,15 @@
+go version go1.26.11 linux/amd64
+v22.23.5
+(node:10) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+10.9.9
+{"cwd": "/workspace/scratch/d84a17434751/native-work/proofs/native-bench-final", "command": ["sh", "/workspace/scratch/d84a17434751/auth-native-v030/proofs/run-linux-tenancy.sh", "/workspace/scratch/d84a17434751/native-work/proofs/native-bench-final", "sh", "/workspace/scratch/d84a17434751/native-work/proofs/native-bench-final/provision-headless.sh"]}
+[30;107m[30;107m  INFO   [0m[0m [39;49m[39;49mRunning migration[0m[0m
+[30;107m[30;107m  INFO   [0m[0m [39;49m[39;49mRunning: 20261107020000_create_sessions_table[0m[0m
+[30;107m[30;107m  INFO   [0m[0m [39;49m[39;49mRunning: 20261116000100_enable_sqlite_wal[0m[0m
+[30;107m[30;107m  INFO   [0m[0m [39;49m[39;49mRunning: 20261108010000_create_workspace_preferences_tables[0m[0m
+[30;107m[30;107m  INFO   [0m[0m [39;49m[39;49mRunning: 20261112000000_create_workspace_settings_table[0m[0m
+[30;107m[30;107m  INFO   [0m[0m [39;49m[39;49mRunning: 20261130000100_detach_workspace_accounts[0m[0m
+[30;42m[30;42m SUCCESS [0m[0m [32m[32mMigration success[0m[0m
+
+EXIT_CODE=0

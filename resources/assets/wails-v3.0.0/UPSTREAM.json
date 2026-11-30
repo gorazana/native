@@ -1,0 +1,13 @@
+{
+  "module": "github.com/wailsapp/wails/v3",
+  "version": "v3.0.0",
+  "moduleSum": "h1:lBe89kFu23bVz1dc1H9v0srkHQgWsy7BAKpH4sLQuDw=",
+  "source": "internal/assetserver/bundledassets/runtime.js",
+  "sha256": "8326f27a4c511e71cf1e64eb8b861fd201b9cf0ca6035bfd65fc4dfd2cb0f25b",
+  "license": {
+    "source": "LICENSE",
+    "file": "LICENSE",
+    "sha256": "cede95c28e6e9d67d1c1e49e8ba3c20250c7d4080c3faca1579b6732327ae40d"
+  },
+  "usage": "Exact upstream production ES module. Vite imports this SDK as a lazy chunk only inside a Wails WebView; no application route is used for runtime loading."
+}

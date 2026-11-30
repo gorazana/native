@@ -1,0 +1,5 @@
+{
+  "mode": "local",
+  "backend_origin": "https://native.invalid",
+  "window": {"title": "{{.AppName}}", "width": 1200, "height": 800}
+}

@@ -1,0 +1,21 @@
+# Wails v3.0.0 configuration. Use Taskfile.native.yml from the application root.
+version: '3'
+info:
+  companyName: "Application owner"
+  productName: "{{.AppName}}"
+  productIdentifier: "app.{{.AppID}}"
+  description: "{{.AppName}} native application"
+  version: "0.1.0"
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir: [.git, node_modules, bin, storage, internal/nativeassets/data]
+    watched_extension: ['*.go', '*.tsx', '*.ts', '*.css']
+    git_ignore: true
+  executes:
+    - cmd: wails3 task --taskfile Taskfile.native.yml build
+      type: blocking
+    - cmd: wails3 task --taskfile Taskfile.native.yml run
+      type: primary

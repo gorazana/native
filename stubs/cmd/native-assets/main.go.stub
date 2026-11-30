@@ -1,0 +1,16 @@
+//go:build !native
+
+package main
+
+import (
+ "log"
+ "{{.AppModule}}/bootstrap"
+ "github.com/gorazana/native"
+)
+
+func main() {
+ modules:=bootstrap.Modules()
+ active:=make([]string,0,len(modules))
+ for _, descriptor:=range modules {active=append(active,descriptor.Name())}
+ if err:=native.PackAssets("public","core/resources","internal/nativeassets/data",".",active);err!=nil {log.Fatal(err)}
+}

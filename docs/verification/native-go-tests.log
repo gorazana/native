@@ -1,0 +1,5 @@
+ok  	github.com/gorazana/native	0.042s
+ok  	github.com/gorazana/native/cmd/pack-assets	0.018s
+ok  	github.com/gorazana/native/internal/lifecycle	0.002s
+ok  	github.com/gorazana/native/syncproof	0.830s
+?   	github.com/gorazana/native/syncproof/cmd/syncproof	[no test files]

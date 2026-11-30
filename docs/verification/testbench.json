@@ -1,0 +1,52 @@
+{
+  "core_commit": "047249fc6ca24a48a99f93f7ca71b93f7a5bc933",
+  "core_local_tree": "3485af7026f8f84bf723b2d65c05d2fe30363584",
+  "core_source": "matching local checkout via --core",
+  "native_source": "local checkout via testbench add",
+  "stages": [
+    {
+      "stage": "cli",
+      "exit": 0,
+      "log": "native-bench-final-cli.log"
+    },
+    {
+      "stage": "reset",
+      "exit": 0,
+      "log": "native-bench-final-reset.log"
+    },
+    {
+      "stage": "init",
+      "exit": 0,
+      "log": "native-bench-final-init.log"
+    },
+    {
+      "stage": "add",
+      "exit": 0,
+      "log": "native-bench-final-add.log"
+    },
+    {
+      "stage": "test",
+      "exit": 0,
+      "log": "native-bench-final-test.log"
+    },
+    {
+      "stage": "app-test",
+      "exit": 0,
+      "log": "native-bench-final-app-test.log"
+    },
+    {
+      "stage": "pack-assets",
+      "exit": 0,
+      "log": "native-bench-final-pack-assets.log"
+    },
+    {
+      "stage": "lint-after-pack",
+      "exit": 0,
+      "log": "native-bench-final-lint-after-pack.log"
+    }
+  ],
+  "device_vitest_tests": 6,
+  "lint_after_pack_errors": 0,
+  "n25_css_findings": 0,
+  "linux_compile": "recorded separately"
+}

@@ -1,0 +1,26 @@
+{
+  "core_main": {
+    "sha": "d04a766143e2611f1666ac6b865210a16336c2e1",
+    "tag": "v0.4.0"
+  },
+  "defender_main": {
+    "sha": "4899dc31ac6923ce66bc9120f9332c56f45686f1",
+    "tag": "v0.2.0"
+  },
+  "tenancy_main": {
+    "sha": "ed22977787fe5b212006c96f5a1abf48039fd3be",
+    "tag": "v0.2.0"
+  },
+  "core_requested_tag_collision": {
+    "tag": "v0.3.0",
+    "existing_sha": "aa5c7fd8a546c403e655b6eba0f49dcb034a15d9",
+    "action": "preserved existing UI tag; identity release published as v0.4.0"
+  },
+  "core_native_pr": {
+    "url": "https://github.com/gorazana/core/pull/1",
+    "head": "047249fc6ca24a48a99f93f7ca71b93f7a5bc933",
+    "tree": "3485af7026f8f84bf723b2d65c05d2fe30363584",
+    "merged": false
+  },
+  "release_gate": "local verification; hosted CI is not a release gate"
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "application": "{{.AppModule}}",
+  "entry": "cmd/native",
+  "buildTags": ["native", "production"],
+  "wails": "v3.0.0",
+  "goravel": "v1.18.0",
+  "modes": ["local", "client", "remote-db", "synced"],
+  "assets": {"public": "internal/nativeassets/data/public", "resources": "internal/nativeassets/data/resources"},
+  "icons": {"application": "build/native/icons/application.svg", "installer": "build/native/icons/installer.svg", "tray": "build/native/icons/tray.svg"},
+  "windowVerification": "deferred",
+  "mobile": "experimental; not verified"
+}

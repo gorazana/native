@@ -1,0 +1,3 @@
+Build-generated assets live here. Run the native:assets task before compiling.
+The public/ tree contains the built frontend; resources/ contains Core's views
+and resources. No .env, database, storage/upload or secret settings are bundled.

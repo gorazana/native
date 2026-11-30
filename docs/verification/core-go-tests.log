@@ -1,0 +1,81 @@
+?   	github.com/gorazana/core	[no test files]
+ok  	github.com/gorazana/core/authz	0.025s
+ok  	github.com/gorazana/core/authz/permissionset	0.015s
+ok  	github.com/gorazana/core/blocks/fields	0.005s
+ok  	github.com/gorazana/core/blocks/labels	0.003s
+ok  	github.com/gorazana/core/blocks/money	0.003s
+ok  	github.com/gorazana/core/blocks/payaccount	0.002s
+ok  	github.com/gorazana/core/blocks/rules	0.002s
+ok  	github.com/gorazana/core/brand	0.266s
+ok  	github.com/gorazana/core/cmd/gorazana	0.032s
+ok  	github.com/gorazana/core/console	2.544s
+ok  	github.com/gorazana/core/console/moduletools/catalogue	2.270s
+ok  	github.com/gorazana/core/console/moduletools/moduleops	4.685s
+ok  	github.com/gorazana/core/console/moduletools/purge	0.013s
+ok  	github.com/gorazana/core/console/moduletools/scaffold	0.138s
+ok  	github.com/gorazana/core/console/moduletools/setup	1.882s
+ok  	github.com/gorazana/core/console/supervise	0.772s
+ok  	github.com/gorazana/core/contracts	0.005s
+?   	github.com/gorazana/core/contracts/facts	[no test files]
+ok  	github.com/gorazana/core/contracts/finance	0.002s
+ok  	github.com/gorazana/core/contracts/finance/financetest	0.001s
+?   	github.com/gorazana/core/contracts/hr	[no test files]
+ok  	github.com/gorazana/core/contracts/hr/hrtest	0.002s
+?   	github.com/gorazana/core/contracts/pipelines	[no test files]
+ok  	github.com/gorazana/core/contracts/pipelines/pipelinestest	0.001s
+?   	github.com/gorazana/core/contracts/services	[no test files]
+ok  	github.com/gorazana/core/contracts/services/servicestest	0.002s
+?   	github.com/gorazana/core/contracts/teaching	[no test files]
+ok  	github.com/gorazana/core/contracts/teaching/teachingtest	0.003s
+ok  	github.com/gorazana/core/database	1.704s
+?   	github.com/gorazana/core/database/migrations	[no test files]
+ok  	github.com/gorazana/core/domain	0.002s
+ok  	github.com/gorazana/core/facades	0.023s
+ok  	github.com/gorazana/core/fieldstore	0.769s
+ok  	github.com/gorazana/core/filesystem	0.026s
+ok  	github.com/gorazana/core/http	0.111s
+?   	github.com/gorazana/core/http/featuretest	[no test files]
+ok  	github.com/gorazana/core/http/inertiatest	0.003s
+ok  	github.com/gorazana/core/http/pipeline	0.015s
+ok  	github.com/gorazana/core/http/server	0.313s
+ok  	github.com/gorazana/core/installer	0.383s
+ok  	github.com/gorazana/core/internal/appinit	0.007s
+ok  	github.com/gorazana/core/internal/apppackages	0.522s
+ok  	github.com/gorazana/core/module	0.035s
+?   	github.com/gorazana/core/module/internal/exportnames	[no test files]
+ok  	github.com/gorazana/core/outbox	0.927s
+?   	github.com/gorazana/core/providers	[no test files]
+ok  	github.com/gorazana/core/readsource	0.006s
+ok  	github.com/gorazana/core/requestcontext	0.068s
+ok  	github.com/gorazana/core/requestmemo	0.007s
+?   	github.com/gorazana/core/resources/brand/styles	[no test files]
+?   	github.com/gorazana/core/resources/lang	[no test files]
+ok  	github.com/gorazana/core/routes	0.017s
+ok  	github.com/gorazana/core/session	0.940s
+?   	github.com/gorazana/core/settings	[no test files]
+ok  	github.com/gorazana/core/support/media	0.138s
+ok  	github.com/gorazana/core/support/qr	0.005s
+ok  	github.com/gorazana/core/support/xlsx	0.005s
+ok  	github.com/gorazana/core/target	0.361s
+ok  	github.com/gorazana/core/testbench	0.046s
+ok  	github.com/gorazana/core/ui	0.344s
+ok  	github.com/gorazana/core/ui/codegen	0.027s
+ok  	github.com/gorazana/core/ui/examples	0.017s
+?   	github.com/gorazana/core/ui/examples/cmd/generate	[no test files]
+?   	github.com/gorazana/core/ui/examples/cmd/roundtrip	[no test files]
+?   	github.com/gorazana/core/ui/examples/editor	[no test files]
+?   	github.com/gorazana/core/ui/examples/generated	[no test files]
+?   	github.com/gorazana/core/ui/examples/kit	[no test files]
+?   	github.com/gorazana/core/ui/examples/phone	[no test files]
+ok  	github.com/gorazana/core/uihttp	0.045s
+ok  	github.com/gorazana/core/workspace	0.006s
+?   	github.com/gorazana/core/workspace/database/entities	[no test files]
+?   	github.com/gorazana/core/workspace/database/mappers	[no test files]
+?   	github.com/gorazana/core/workspace/database/migrations	[no test files]
+?   	github.com/gorazana/core/workspace/database/migrations/tenant	[no test files]
+ok  	github.com/gorazana/core/workspace/database/repositories	1.116s
+ok  	github.com/gorazana/core/workspace/domain	0.003s
+?   	github.com/gorazana/core/workspace/http/controllers	[no test files]
+ok  	github.com/gorazana/core/workspace/providers	0.014s
+ok  	github.com/gorazana/core/workspace/usecases	0.009s
+?   	github.com/gorazana/core/workspace/workspacetest	[no test files]

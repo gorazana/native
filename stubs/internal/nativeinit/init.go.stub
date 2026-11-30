@@ -1,0 +1,16 @@
+//go:build native
+
+package nativeinit
+
+import (
+	"{{.AppModule}}/internal/nativeassets"
+	"github.com/gorazana/native"
+)
+
+var Prepared *native.Prepared
+
+func init() {
+	var err error
+	Prepared, err = native.Prepare("{{.AppID}}", native.WithAssets(nativeassets.DataAssets))
+	if err != nil { panic(err) }
+}

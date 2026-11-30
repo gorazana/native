@@ -1,0 +1,29 @@
+{
+  "directory": "/workspace/scratch/d84a17434751/native-work/proofs/sync-slice-final",
+  "record_id": "UQNGB4WKHVAR7YQBID5LAAD2A2",
+  "offline_survived_restart": true,
+  "retry_deduplicated": true,
+  "second_device": {
+    "id": "UQNGB4WKHVAR7YQBID5LAAD2A2",
+    "revision": 1,
+    "text": "Created offline on device A",
+    "deleted": false
+  },
+  "conflict": {
+    "change_id": "TUPXNGL7VNEXM4TQMAEWJ45DHM",
+    "status": "conflict",
+    "record": {
+      "id": "UQNGB4WKHVAR7YQBID5LAAD2A2",
+      "revision": 2,
+      "text": "Accepted server edit from device A",
+      "deleted": false
+    }
+  },
+  "preserved_local_version": {
+    "id": "UQNGB4WKHVAR7YQBID5LAAD2A2",
+    "revision": 1,
+    "text": "Competing offline edit on device B",
+    "deleted": false
+  },
+  "pending_conflicts": 1
+}

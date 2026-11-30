@@ -1,0 +1,20 @@
+//go:build native
+
+package main
+
+import (
+	"context"
+	"log"
+
+	"{{.AppModule}}/bootstrap"
+	"{{.AppModule}}/internal/nativeinit"
+	"github.com/goravel/framework/contracts/foundation"
+	"github.com/gorazana/core/target"
+	"github.com/gorazana/native/desktop"
+)
+
+func main() {
+	if err := desktop.Run(context.Background(), nativeinit.Prepared, func(options target.Options) foundation.Application {
+		return bootstrap.SetupFor(options).Create()
+	}); err != nil { log.Fatal(err) }
+}

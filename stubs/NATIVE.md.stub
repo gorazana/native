@@ -1,0 +1,51 @@
+# Native entry
+
+Install the exact CLI with `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0`.
+Build from the application root with `wails3 task --taskfile Taskfile.native.yml build`.
+This writes `bin/{{.AppName}}-native`; run it only in an available desktop session.
+
+The app config package imports `internal/nativeinit` only under the `native`
+build tag. That dependency prepares settings and APP_KEY before config init.
+The ordinary web entry and its initialization are unchanged.
+
+Settings default to the OS config directory under `{{.AppID}}/settings.json`.
+`NATIVE_SETTINGS` selects an absolute private (0600) settings file;
+`NATIVE_MODE` and `NATIVE_REMOTE_URL` are optional process overrides.
+The settings example is build documentation, never an embedded secret.
+
+Local and synced modes use `{{.AppID}}/app.sqlite` under OS app data.
+Remote-db uses settings-defined PostgreSQL. Client only opens its remote URL,
+keeps settings/cache, and never constructs the backend or creates app data.
+Synced mode currently runs locally; the opt-in slice is a separate headless
+proof, not automatic production replication. See the Native package README
+and sync design for the supported behavior and provisioning requirements.
+
+Provision the OS-data store through the same built entry, before opening a
+window:
+
+```sh
+NATIVE_MODE=local ./bin/{{.AppName}}-native artisan migrate
+```
+
+With Defender installed, configure your own `AUTH_SEED_EMAIL`, `AUTH_SEED_NAME`
+and `AUTH_SEED_PASSWORD` through the normal secret/environment setup, then run
+`NATIVE_MODE=local ./bin/{{.AppName}}-native artisan db:seed`. Use the same
+absolute `NATIVE_SETTINGS` as the app. Remote-db uses that mode's configured
+PostgreSQL connection; client has no backend to provision. See the package
+README for the exact single-organisation Tenancy provisioning commands.
+
+With Tenancy installed, provision single-organisation mode and its persisted
+default tenant in this datastore first. Configure `tenant.id`, `tenant.host`
+and matching `backend_origin`; the host must be owned by that active tenant
+and must differ from every landlord host. Native refuses an absent or changed
+pin. Without Tenancy, leave `tenant` absent.
+
+Embedded assets have public/ and resources/ roots, extracted into a verified
+content-addressed directory under OS app data. Mutable files stay in storage/.
+Do not bundle settings, keys, databases, uploaded files or .env files.
+Role-named SVG icons are placeholders; replace them and produce platform
+packaging icons before distribution.
+
+Headless tests and compilation do not verify a WebView. Interactive login,
+forms, uploads, cookie behavior, development startup, signing, packaging,
+window timing and mobile execution require the deferred desktop proof.

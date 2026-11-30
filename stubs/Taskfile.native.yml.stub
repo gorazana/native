@@ -1,0 +1,30 @@
+version: '3'
+
+tasks:
+  native:assets:
+    desc: Build frontend and prepare the embedded app assets
+    cmds:
+      - npm run build
+      - go run ./cmd/native-assets
+
+  build:
+    desc: Compile one production native binary for all configured modes
+    deps: [native:assets]
+    cmds:
+      - mkdir -p bin
+      - go build -tags native,production -trimpath -buildvcs=false -o bin/{{.AppName}}-native ./cmd/native
+
+  run:
+    desc: Open the built native application (requires a desktop session)
+    cmds:
+      - ./bin/{{.AppName}}-native
+
+  dev:
+    desc: Watch and rebuild the native entry without a frontend proxy
+    cmds:
+      - wails3 dev -config ./build/native/config.yml
+
+  test:
+    desc: Run headless Native tests
+    cmds:
+      - go test github.com/gorazana/native/...

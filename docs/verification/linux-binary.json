@@ -1,0 +1,22 @@
+{
+  "binary": "native-bench-final/bin/native",
+  "bytes": 103319744,
+  "sha256": "d79b25241eedb78543c8bc1e56cf877bb062dd0db16d9efaba1b212d15278a86",
+  "source": {
+    "core_local_commit": "f2bdfacfea364d7058917944d97cee8a1a4c44ff",
+    "core_tree": "3485af7026f8f84bf723b2d65c05d2fe30363584",
+    "native_required_core_version": "v0.4.1-0.20261130161102-047249fc6ca2",
+    "core_resolution": "CLI testbench local source replacement",
+    "native_resolution": "CLI testbench local source replacement",
+    "goravel": "v1.18.0",
+    "wails": "v3.0.0",
+    "node": "v22.23.5",
+    "go": "go1.26.11",
+    "wails_sdk_sha256": "8326f27a4c511e71cf1e64eb8b861fd201b9cf0ca6035bfd65fc4dfd2cb0f25b"
+  },
+  "publisher": "fresh gorazana testbench init and testbench add",
+  "build": "go build -tags native,production -trimpath -buildvcs=false -o bin/native ./cmd/native",
+  "platform": "Linux amd64, GTK4/WebKitGTK6 sysroot",
+  "log": "native-bench-final-linux-build.log",
+  "window_tested": false
+}

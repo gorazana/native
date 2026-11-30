@@ -1,0 +1,7 @@
+//go:build native
+
+package config
+
+// An import dependency runs before every config package initializer. Preparing
+// APP_KEY in main, or in another config init function, would be too late.
+import _ "{{.AppModule}}/internal/nativeinit"

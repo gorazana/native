@@ -1,0 +1,24 @@
+{
+  "command": "NATIVE_MODE=local ./bin/native artisan migrate",
+  "binary_sha256": "d79b25241eedb78543c8bc1e56cf877bb062dd0db16d9efaba1b212d15278a86",
+  "working_directory": "unrelated /tmp",
+  "display_environment": "DISPLAY and WAYLAND_DISPLAY unset",
+  "exit_code": 0,
+  "app_id": "native-bench-final-756290a6b2a9378da7b8",
+  "database_path": "native-bench-final/provision-state/data/native-bench-final-756290a6b2a9378da7b8/app.sqlite",
+  "tables": [
+    "migrations",
+    "sessions",
+    "sqlite_sequence",
+    "workspace_pins",
+    "workspace_settings",
+    "workspace_visits"
+  ],
+  "applied_migrations": 5,
+  "app_key_mode": "0600",
+  "packaged_manifest_present": true,
+  "packaged_identity_present": true,
+  "packaged_brand_icon_count": 66,
+  "log": "native-bench-final-linux-provision.log",
+  "window_tested": false
+}

@@ -1,0 +1,8 @@
+?   	myapp	[no test files]
+?   	myapp/bootstrap	[no test files]
+?   	myapp/bootstrap/appkey	[no test files]
+?   	myapp/cmd/native-assets	[no test files]
+ok  	myapp/config	0.030s
+?   	myapp/node_modules/flatted/golang/pkg/flatted	[no test files]
+ok  	myapp/tests/browser	4.133s
+?   	myapp/tools/modules	[no test files]

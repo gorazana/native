@@ -1,0 +1,222 @@
+# Native
+
+Run the same Gorazana application from a second, configured desktop entry point.
+The package pins **Wails v3.0.0** and **Goravel v1.18.0**. It uses Core's target
+hooks, decorated application handler and embedded runner lifecycle. Ordinary web
+builds remain usable: `native.Module()` declares a target, while Wails imports
+exist only in the `native`-tagged `desktop` adapter and generated entry.
+
+## Four configured modes
+
+| Mode | Backend | Data |
+| --- | --- | --- |
+| `local` | Entire app in-process; no HTTP listener | SQLite in the OS app-data directory; offline |
+| `client` | None; window opens `remote_url` | Settings and WebView cache only; no database or persisted app key |
+| `remote-db` | Entire app in-process; no HTTP listener | PostgreSQL from private settings; local storage for application files |
+| `synced` | Same local runtime as `local` | Local SQLite; replication remains the separate opt-in proof described in [sync-design.md](docs/sync-design.md) |
+
+The single binary accepts all four modes. Mode D does **not** silently enable a
+production synchronization service. Its small headless proof demonstrates an
+explicitly opted-in entity, two devices, permission checks and a conflict; file
+transfer and broader production rollout remain separate work.
+
+## Install and build
+
+This revision requires the Core hooks in
+[Core PR #1](https://github.com/gorazana/core/pull/1), commit
+`047249fc6ca24a48a99f93f7ca71b93f7a5bc933`. Its `go.mod` pins that exact
+pseudo-version; Core v0.4.0 predates the target hooks. Use the matching tool to
+create an application before adding Native:
+
+```sh
+go install github.com/gorazana/core/cmd/gorazana@v0.4.1-0.20261130161102-047249fc6ca2
+gorazana new myapp
+cd myapp
+gorazana add native
+```
+
+After adding this package with the Core CLI (`gorazana add native`), install
+the exact desktop CLI and build from the application root:
+
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+wails3 task --taskfile Taskfile.native.yml build
+```
+
+The target publishes `cmd/native/main.go`, a tagged host-config dependency,
+app-owned initialization/assets packages, `Taskfile.native.yml`, Wails build
+configuration, an explicit build manifest and role-named SVG icon placeholders.
+The publisher derives a bounded, digest-suffixed `AppID` from the full Go module
+path for OS data isolation and the `app.<AppID>` product identifier. `AppName`
+names the binary and build metadata; different modules with the same basename
+therefore keep distinct installation data and product identifiers.
+Core tracks ownership of those generated files; it refuses unmanaged collisions
+and removal of edited files. The separate Taskfile leaves existing app tasks
+available. Generated source uses the host's Go module name.
+
+Linux production compilation needs a C compiler, `pkg-config`, GTK 4 and
+WebKitGTK 6 development packages. On an available desktop, run the generated
+binary or `wails3 task --taskfile Taskfile.native.yml dev`. Development rebuilds
+the same in-process handler and production frontend without a frontend proxy.
+
+## Initialization and settings
+
+`config/native_target.go` imports `internal/nativeinit` under `//go:build native`.
+Go initializes that dependency before **any** host config initializers, so
+`native.Prepare(appID, native.WithAssets(assets))` sets a valid `APP_KEY` before
+Goravel validates it. Doing this only in `main` would be too late. Client mode
+uses an ephemeral key to satisfy imported configuration, then branches before
+the backend factory, provider boot, jobs or database access.
+
+Settings are stored as `settings.json` under the app's OS config directory.
+`NATIVE_SETTINGS` can select another absolute file; it must be private (0600).
+`NATIVE_MODE` and `NATIVE_REMOTE_URL` are process overrides. Unknown fields and
+invalid values fail startup. No settings values or database passwords belong in
+`module.json`, build arguments or source control.
+
+```json
+{
+  "mode": "local",
+  "backend_origin": "https://native.invalid",
+  "window": {"title": "My app", "width": 1200, "height": 800}
+}
+```
+
+For `client`, set `remote_url` to the remote application URL and omit tenant and
+database credentials. HTTPS is required except for loopback development URLs.
+For `remote-db`, supply `database.host`, `port`, `database`, `username`,
+`password`, `sslmode` and `schema`; defaults are port 5432, `verify-full` and
+`public`. Local and synced modes always select their OS-data SQLite path.
+
+Local runtime paths use XDG data/config/cache on Linux, Application Support and
+Caches on macOS, and the OS config/cache locations with LocalAppData for data on
+Windows. Backend modes persist a 32-character random application key in private
+`app.key`; a corrupt key is rejected instead of replaced. Mutable storage,
+sessions and uploads are separate from embedded assets. Settings and application
+data must be backed up together when the encrypted datastore is backed up.
+Remote-db sessions and mutable files use a separate directory keyed by the
+non-secret database endpoint, so switching databases cannot reuse local login
+sessions. Password rotation preserves that directory.
+
+### Assets and provisioning
+
+The build runs the existing frontend build, then generated `cmd/native-assets` copies
+`public/` and `core/resources/` into `internal/nativeassets/data/`. The generated
+package embeds these roots. At startup, backend modes extract them into a
+content-addressed, integrity-checked directory under OS app data. Public storage,
+hot-proxy files, symlinks and environment files are not bundled. There is no
+public API that changes the process working directory.
+
+The build tool reads the exact descriptors from `bootstrap.Modules()` without
+creating the application or booting providers. Core's validated icon collector
+consolidates Core and active-module SVGs into `resources/brand/icons`; inactive
+modules are excluded and duplicate names or unsafe assets fail the build. The
+tool's config imports have the same normal environment/key requirements as
+existing frontend route-generation commands.
+
+Provision the selected native datastore through the **built native binary**.
+For a binary named `myapp-native`, this exact command migrates its OS-data SQLite
+store and exits through Artisan before Wails creates a window:
+
+```sh
+NATIVE_MODE=local ./bin/myapp-native artisan migrate
+```
+
+The command was also verified from an unrelated working directory with no
+display environment. Use the same absolute `NATIVE_SETTINGS` file as the app
+when selecting a custom settings file. For PostgreSQL, select `remote-db` and
+configure that database in settings before running the same command. Client
+mode has no local application to provision. Goravel v1.18.0's `migrate` command
+does not take a `--force` flag.
+
+With Defender installed, configure `AUTH_SEED_EMAIL`, `AUTH_SEED_NAME` and
+`AUTH_SEED_PASSWORD` through the normal secret/environment setup, then run:
+
+```sh
+NATIVE_MODE=local ./bin/myapp-native artisan db:seed
+```
+
+An alternative identity provider uses its own account-provisioning workflow.
+Native does not choose users, passwords or an owner, and does not copy existing
+web data into a new local database.
+
+If Tenancy is installed, it must be configured for single-organisation mode with
+a persisted default tenant in that datastore. Set `tenant.id`, `tenant.host` and
+a matching HTTPS `backend_origin`. The tenant must be active and own the exact
+host; that host must differ from **every** landlord host. Missing capability,
+missing pin, changed ownership, unavailable tenant or multi-organisation mode
+fails closed. Bare Core and Defender-only applications omit the tenant setting.
+
+For an initial Tenancy installation, first leave `tenant` absent in Native
+settings, migrate and seed as above, and configure `TENANT_ORGANISATION_MODE`
+as `single`, plus `TENANT_DEFAULT_NAME`, `TENANT_DEFAULT_HOST` and
+`TENANT_DEFAULT_OWNER_EMAIL`. The owner email must identify the seeded landlord
+account; the chosen host must differ from the landlord host. After setting the
+shell variable `tenant_slug` to the chosen slug, provision with:
+
+```sh
+NATIVE_MODE=local ./bin/myapp-native artisan tenant:create \
+  --name "$TENANT_DEFAULT_NAME" --slug "$tenant_slug" \
+  --domain "$TENANT_DEFAULT_HOST" --owner-email "$TENANT_DEFAULT_OWNER_EMAIL"
+NATIVE_MODE=local ./bin/myapp-native artisan tenant:migrate --all
+```
+
+Copy the reported tenant ID and domain into Native's `tenant` settings and set
+the matching `backend_origin`. Keep the single-organisation deployment variables
+configured for later commands and app launches. The usual Tenancy installer
+persists the default pin; Native verifies it rather than selecting a tenant.
+
+## In-process request boundary
+
+The adapter accepts Wails v3.0.0's exact platform asset origin: `wails://localhost`
+on Linux/macOS or `http://wails.localhost` on Windows. Android's HTTPS origin is
+represented for future experimental work. It accepts Wails' server-form requests
+(Wails strips URL scheme/host and retains Request.Host), validates the exact host
+and any Origin/Referer, and rejects forwarded-origin headers. Mount this handler
+only in Wails' in-process asset server, never on a TCP listener.
+
+For Tenancy, the public Core `TenantDirectory` verifies the configured pin on
+startup and each request. Mapping the host lets the **normal** Tenancy middleware
+resolve the domain and create its trusted scope; Native never injects tenant
+scope. Cookies, CSRF tokens, permissions and CSP remain the application's own.
+Only matching absolute `Location` and `X-Inertia-Location` headers map back to
+the Wails origin. Relative and external redirects are preserved.
+
+The desktop lifetime starts Core's normal enabled background runners in-process
+and disables only the HTTP listener. Window shutdown cancels and joins them.
+No local HTTP server or frontend framework rewrite is introduced.
+
+### Optional device action
+
+Backend modes register one Wails device service and the optional Core
+`target.device` capability: **open externally**, restricted to absolute HTTP(S)
+URLs without credentials. File dialogs, notifications, tray and menu actions
+are unavailable and their flags are false. The service is absent in ordinary
+web builds and remote-client mode. The optional `resources/js/device.ts` helper
+returns all-false capabilities when Wails or the service is absent; React pages
+can hide the action using that result. It makes no runtime request in an ordinary
+browser and does not alter shared page props. Opening a real external browser
+remains part of the deferred desktop verification.
+
+## Verification and distribution status
+
+The [headless verification report](docs/headless-verification.md) records the
+tested Core commit, reproducible login/sync fixtures, Linux build evidence and
+the exact desktop checks that remain.
+
+Headless tests cover configuration, stable keys, client isolation, assets,
+origin/redirect behavior and tenant-pin failures. Linux CI runs these tests and
+compiles a generated application's native binary. These gates do not establish
+WebView behavior: the owner deferred the window spike and interactive testbench.
+Login/form/upload windows, custom-origin cookie handling, CSP in WebView,
+remote-client navigation, PostgreSQL in a window, screenshots, GUI start time,
+`wails3 dev` execution and mobile execution remain unverified.
+
+The icon files are explicit placeholders, not finished application branding.
+Before distributing Windows builds, produce the application/installer icon
+formats, Authenticode-sign the executable and installer, and test WebView2
+deployment. Before distributing macOS builds, create the application icon bundle,
+sign with the appropriate Developer ID/entitlements and notarize the package.
+Linux package creation and all signing credentials remain release-owner tasks.
+iOS and Android are experimental in Wails v3 and are not claimed supported by
+these headless checks.

@@ -1,0 +1,29 @@
+{
+  "result": "passed",
+  "kind": "local uncommitted archive proof, not a published version",
+  "builder": "golang.org/x/mod/zip.CreateFromDir v0.37.0 via existing build-proxy binary",
+  "archive": "/workspace/scratch/d84a17434751/native-work/proofs/native-sdk-modulezip-check/github.com/gorazana/native/@v/v0.0.0-sdk-proof.zip",
+  "archiveSHA256": "bd9bbff62650cccf263ef3a6f7492537dd683980e3e52be16f3538028cf1a2b5",
+  "retainedFiles": [
+    {
+      "path": "resources/assets/wails-v3.0.0/runtime.js",
+      "bytes": 56590,
+      "sha256": "8326f27a4c511e71cf1e64eb8b861fd201b9cf0ca6035bfd65fc4dfd2cb0f25b"
+    },
+    {
+      "path": "resources/assets/wails-v3.0.0/runtime.d.ts",
+      "bytes": 171,
+      "sha256": "6dd4660cdfe58c723dfdf0650860e921d32804ab97e4fe75009298d499f395f8"
+    },
+    {
+      "path": "resources/assets/wails-v3.0.0/LICENSE",
+      "bytes": 1076,
+      "sha256": "cede95c28e6e9d67d1c1e49e8ba3c20250c7d4080c3faca1579b6732327ae40d"
+    },
+    {
+      "path": "resources/assets/wails-v3.0.0/UPSTREAM.json",
+      "bytes": 594,
+      "sha256": "24e399f490a6d48b899e7b8ca2ed297662a40fa6dea8618a6b65401b09434039"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "authenticated_account_routes": 4,
+  "background_worker_started_and_drained": true,
+  "component": "access/auth/Login",
+  "core_and_module_icons": true,
+  "csp_present": true,
+  "csrf_header": true,
+  "direct_login_status": 200,
+  "disabled_runners": [
+    "goravel:http"
+  ],
+  "extracted_assets_only": true,
+  "manifest_and_identity_assets": true,
+  "mode": "local",
+  "modules": [
+    "access",
+    "native"
+  ],
+  "native_login_status": 200,
+  "origin": "wails://localhost",
+  "otherwise_runnable_http_runner": "goravel:http",
+  "production_assets_served": 2,
+  "secure_session_cookie": true,
+  "sqlite_path": "/workspace/scratch/d84a17434751/native-work/proofs/headless-login-portable/work-e5g4jjrw/runtime/data/gorazana-headless-login-proof/app.sqlite",
+  "storage_path": "/workspace/scratch/d84a17434751/native-work/proofs/headless-login-portable/work-e5g4jjrw/runtime/data/gorazana-headless-login-proof/storage",
+  "target_run_error": null,
+  "tcp_ipv4_ipv6": "denied by kernel seccomp before process initialization",
+  "title": "Sign in",
+  "unrelated_working_directory": true,
+  "untrusted_origin_status": 403
+}

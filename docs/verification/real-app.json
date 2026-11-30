@@ -1,0 +1,263 @@
+{
+  "core_commit": "047249fc6ca24a48a99f93f7ca71b93f7a5bc933",
+  "core_version": "v0.4.1-0.20261130161102-047249fc6ca2",
+  "core_replace": false,
+  "native_source": "local checkout; no Native repository or release tag is claimed",
+  "native_selector": "native@v0.1.0 with an explicit local Go replacement",
+  "app_module": "myapp",
+  "latest_stages": [
+    {
+      "stage": "native-tidy-artifact",
+      "command": [
+        "go",
+        "mod",
+        "tidy"
+      ],
+      "exit": 0,
+      "seconds": 0.42,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-tidy-artifact.log"
+    },
+    {
+      "stage": "native-artifact-vet",
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 5.42,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-artifact-vet.log"
+    },
+    {
+      "stage": "native-artifact-tests",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 5.45,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-artifact-tests.log"
+    },
+    {
+      "stage": "cli-install",
+      "command": [
+        "go",
+        "install",
+        "github.com/gorazana/core/cmd/gorazana@v0.4.1-0.20261130161102-047249fc6ca2"
+      ],
+      "exit": 0,
+      "seconds": 7.21,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/cli-install.log"
+    },
+    {
+      "stage": "new",
+      "command": [
+        "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/bin/gorazana",
+        "new",
+        "myapp"
+      ],
+      "exit": 0,
+      "seconds": 38.48,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/new.log"
+    },
+    {
+      "stage": "native-checkout",
+      "command": [
+        "go",
+        "mod",
+        "edit",
+        "-replace=github.com/gorazana/native=/workspace/scratch/d84a17434751/native-work/native"
+      ],
+      "exit": 0,
+      "seconds": 0.01,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-checkout.log"
+    },
+    {
+      "stage": "native-add",
+      "command": [
+        "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/bin/gorazana",
+        "add",
+        "native@v0.1.0"
+      ],
+      "exit": 0,
+      "seconds": 40.67,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-add.log"
+    },
+    {
+      "stage": "device-tests",
+      "command": [
+        "npx",
+        "vitest",
+        "run",
+        "modules/platform/native/resources/js/device.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 1.83,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/device-tests.log"
+    },
+    {
+      "stage": "architecture-tests",
+      "command": [
+        "npx",
+        "vitest",
+        "run",
+        "core/resources/js/architecture.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 2.58,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/architecture-tests.log"
+    },
+    {
+      "stage": "vendor-provenance",
+      "command": [
+        "node",
+        "scripts/check-wails-runtime.mjs"
+      ],
+      "exit": 0,
+      "seconds": 0.06,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/vendor-provenance.log"
+    },
+    {
+      "stage": "device-bundle",
+      "command": [
+        "node",
+        "/workspace/scratch/d84a17434751/native-work/native/testdata/device-bundle/run.mjs",
+        "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/myapp",
+        "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/device-bundle"
+      ],
+      "exit": 0,
+      "seconds": 0.52,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/device-bundle.log"
+    },
+    {
+      "stage": "pack-assets",
+      "command": [
+        "go",
+        "run",
+        "./cmd/native-assets"
+      ],
+      "exit": 0,
+      "seconds": 2.57,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/pack-assets.log"
+    },
+    {
+      "stage": "lint",
+      "command": [
+        "npm",
+        "run",
+        "lint"
+      ],
+      "exit": 0,
+      "seconds": 4.81,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/lint.log"
+    },
+    {
+      "stage": "app-vet",
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 1.42,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/app-vet.log"
+    },
+    {
+      "stage": "app-test",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 8.36,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/app-test.log"
+    },
+    {
+      "stage": "native-test",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "github.com/gorazana/native/..."
+      ],
+      "exit": 0,
+      "seconds": 4.3,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-test.log"
+    },
+    {
+      "stage": "native-vet",
+      "command": [
+        "go",
+        "vet",
+        "github.com/gorazana/native/..."
+      ],
+      "exit": 0,
+      "seconds": 0.32,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-vet.log"
+    },
+    {
+      "stage": "resolved-modules",
+      "command": [
+        "go",
+        "list",
+        "-m",
+        "github.com/gorazana/core",
+        "github.com/gorazana/native",
+        "github.com/goravel/framework",
+        "github.com/wailsapp/wails/v3"
+      ],
+      "exit": 0,
+      "seconds": 0.01,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/resolved-modules.log"
+    },
+    {
+      "stage": "native-remove",
+      "command": [
+        "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/bin/gorazana",
+        "remove",
+        "native"
+      ],
+      "exit": 0,
+      "seconds": 19.8,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/native-remove.log"
+    },
+    {
+      "stage": "removed-app-vet",
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 0.62,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/removed-app-vet.log"
+    },
+    {
+      "stage": "removed-app-test",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 6.7,
+      "log": "/workspace/scratch/d84a17434751/native-work/proofs/add-native-release/logs/removed-app-test.log"
+    }
+  ],
+  "fixed_failure": "The first Native add rolled back when Go vendor-directory filtering excluded the SDK. Relocating the unchanged SDK to resources/assets/wails-v3.0.0 fixed the copied-package install.",
+  "device_vitest_tests": 6,
+  "architecture_vitest_tests": 79,
+  "lint_errors": 0,
+  "n25_css_findings": 0,
+  "remove": {
+    "owned_target_files_removed": 14,
+    "unowned_note_preserved": true,
+    "application_data_preserved": true,
+    "descriptor_removed": true
+  }
+}

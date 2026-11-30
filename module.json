@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "key": "native",
+  "kind": "target",
+  "area": "platform",
+  "version": "0.1.0",
+  "title": "Native application",
+  "summary": "Run the same application through a configured native desktop entry point.",
+  "defaultGroup": "platform",
+  "starter": ">=0.4.0",
+  "requires": {
+    "modules": [],
+    "bindings": []
+  },
+  "enhances": {
+    "modules": [],
+    "bindings": []
+  },
+  "conflicts": [],
+  "provides": {
+    "bindings": [],
+    "corePorts": []
+  },
+  "runtimeRequires": [],
+  "configRoot": "native",
+  "env": [
+    {
+      "name": "NATIVE_SETTINGS",
+      "required": false,
+      "secret": false
+    },
+    {
+      "name": "NATIVE_MODE",
+      "default": "local",
+      "required": false,
+      "secret": false
+    },
+    {
+      "name": "NATIVE_REMOTE_URL",
+      "required": false,
+      "secret": false
+    }
+  ],
+  "settings": [],
+  "permissions": [],
+  "tables": {
+    "landlord": [],
+    "tenant": []
+  },
+  "migrations": {
+    "landlord": [],
+    "tenant": []
+  },
+  "seeders": {
+    "required": [],
+    "demo": []
+  },
+  "routes": {
+    "web": [],
+    "api": [],
+    "admin": []
+  },
+  "launcher": [],
+  "icons": [],
+  "catalogue": "native",
+  "registries": {
+    "jobTypes": [],
+    "auditTypes": [],
+    "features": [],
+    "scheduledTasks": [],
+    "sequences": []
+  },
+  "licences": [],
+  "vocabulary": "neutral",
+  "data": {
+    "retainable": false
+  },
+  "ui": {
+    "react": []
+  },
+  "target": {
+    "files": [
+      {
+        "source": "stubs/cmd/native-assets/main.go.stub",
+        "destination": "cmd/native-assets/main.go",
+        "template": true
+      },
+      {
+        "source": "stubs/cmd/native/main.go.stub",
+        "destination": "cmd/native/main.go",
+        "template": true
+      },
+      {
+        "source": "stubs/config/native_target.go.stub",
+        "destination": "config/native_target.go",
+        "template": true
+      },
+      {
+        "source": "stubs/internal/nativeinit/init.go.stub",
+        "destination": "internal/nativeinit/init.go",
+        "template": true
+      },
+      {
+        "source": "stubs/internal/nativeassets/assets.go.stub",
+        "destination": "internal/nativeassets/assets.go",
+        "template": true
+      },
+      {
+        "source": "stubs/internal/nativeassets/data/README.stub",
+        "destination": "internal/nativeassets/data/README.txt",
+        "template": true
+      },
+      {
+        "source": "stubs/Taskfile.native.yml.stub",
+        "destination": "Taskfile.native.yml",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/config.yml.stub",
+        "destination": "build/native/config.yml",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/manifest.json.stub",
+        "destination": "build/native/manifest.json",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/settings.example.json.stub",
+        "destination": "build/native/settings.example.json",
+        "template": true
+      },
+      {
+        "source": "stubs/NATIVE.md.stub",
+        "destination": "NATIVE.md",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/icons/application.svg",
+        "destination": "build/native/icons/application.svg",
+        "template": false
+      },
+      {
+        "source": "stubs/build/native/icons/installer.svg",
+        "destination": "build/native/icons/installer.svg",
+        "template": false
+      },
+      {
+        "source": "stubs/build/native/icons/tray.svg",
+        "destination": "build/native/icons/tray.svg",
+        "template": false
+      }
+    ]
+  },
+  "legacyNames": []
+}

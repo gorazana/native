@@ -1,0 +1,84 @@
+name: headless-linux
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOPRIVATE: github.com/gorazana/*
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GIT_TERMINAL_PROMPT: '0'
+      GOWORK: 'off'
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2 -buildvcs=false'
+      TESTBENCH_APP: .testbench/app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: native
+          persist-credentials: false
+      - name: Configure private module read access
+        run: |
+          test -n "$GH_TOKEN" || { echo '::error::Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with Core read access.'; exit 1; }
+          gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: native/go.sum
+      - name: Check out the optional identity provider for the login fixture
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: gorazana/defender
+          ref: v0.2.0
+          path: defender
+          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install Linux build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Verify headless packages
+        working-directory: native
+        run: |
+          node scripts/check-wails-runtime.mjs
+          go test -count=1 ./...
+          go vet ./...
+          go list -deps . > ../web-dependencies.txt
+          if grep -q '^github.com/wailsapp/wails/' ../web-dependencies.txt; then
+            echo '::error::The ordinary Native descriptor must not import Wails.'
+            exit 1
+          fi
+      - name: Build the pinned Core CLI
+        working-directory: native
+        run: |
+          go mod download github.com/gorazana/core
+          core_dir=$(go list -m -f '{{.Dir}}' github.com/gorazana/core)
+          printf 'CORE_DIR=%s\n' "$core_dir" >> "$GITHUB_ENV"
+          core_version=$(go list -m -f '{{.Version}}' github.com/gorazana/core)
+          go install github.com/gorazana/core/cmd/gorazana@"$core_version"
+          go install github.com/gzuidhof/tygo@v0.2.21
+      - name: Generate and install the native target
+        run: |
+          gorazana testbench init --core "$CORE_DIR"
+          gorazana testbench add ./native
+      - name: Compile the generated Linux entry without opening a window
+        working-directory: .testbench/app
+        run: |
+          npm run lint
+          npm run build
+          go run ./cmd/native-assets
+          npm run lint
+          npx vitest run modules/platform/native/resources/js/device.test.ts
+          node ../../native/testdata/device-bundle/run.mjs . "$RUNNER_TEMP/native-device-bundle"
+          mkdir -p bin
+          CGO_ENABLED=1 go build -tags native,production -trimpath -o bin/native ./cmd/native
+          test -s bin/native
+      - name: Install Defender for the separate real-login fixture
+        run: gorazana testbench add ./defender
+      - name: Prove portable assets and real login without TCP
+        run: python3 native/testdata/headless-login/run.py --app-dir .testbench/app --output-dir "$RUNNER_TEMP/headless-login-proof"

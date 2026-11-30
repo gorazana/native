@@ -1,0 +1,16 @@
+go version go1.26.11 linux/amd64
+v22.23.5
+(node:10) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+10.9.9
+{"cwd": "/workspace/scratch/d84a17434751/native-work/proofs/native-bench-final", "command": ["go", "test", "-count=1", "./..."]}
+?   	native-bench-final	[no test files]
+?   	native-bench-final/bootstrap	[no test files]
+?   	native-bench-final/bootstrap/appkey	[no test files]
+?   	native-bench-final/cmd/native-assets	[no test files]
+ok  	native-bench-final/config	0.036s
+?   	native-bench-final/node_modules/flatted/golang/pkg/flatted	[no test files]
+ok  	native-bench-final/tests/browser	3.508s
+?   	native-bench-final/tools/modules	[no test files]
+
+EXIT_CODE=0

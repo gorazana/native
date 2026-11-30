@@ -1,0 +1,4 @@
+github.com/gorazana/core v0.4.1-0.20261130161102-047249fc6ca2
+github.com/gorazana/native v0.1.0 => /workspace/scratch/d84a17434751/native-work/native
+github.com/goravel/framework v1.18.0
+github.com/wailsapp/wails/v3 v3.0.0
