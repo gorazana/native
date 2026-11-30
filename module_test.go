@@ -75,11 +75,12 @@ func TestManifestAndTemplatesAgreeAndCompileAsGoSource(t *testing.T) {
 			if _, err := parser.ParseFile(token.NewFileSet(), file.Destination, source, parser.AllErrors); err != nil {
 				t.Fatal(err)
 			}
-			expectedTag := "//go:build native\n"
+			expectedTag := "//go:build native"
 			if file.Destination == "cmd/native-assets/main.go" {
-				expectedTag = "//go:build !native\n"
+				expectedTag = "//go:build !native"
 			}
-			if !strings.HasPrefix(string(source), expectedTag) {
+			firstLine, _, _ := strings.Cut(string(source), "\n")
+			if strings.TrimSuffix(firstLine, "\r") != expectedTag {
 				t.Fatalf("untagged native app source %s", file.Destination)
 			}
 		}

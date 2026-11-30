@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ func isolateSettings(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	for key, value := range map[string]string{
+		"APPDATA": filepath.Join(root, "config"), "LOCALAPPDATA": filepath.Join(root, "data"), "HOME": root,
 		"XDG_CONFIG_HOME": filepath.Join(root, "config"), "XDG_CACHE_HOME": filepath.Join(root, "cache"), "XDG_DATA_HOME": filepath.Join(root, "data"),
 		"NATIVE_SETTINGS": "", "NATIVE_MODE": "", "NATIVE_REMOTE_URL": "", "APP_KEY": "", "APP_ENV": "testing", "APP_URL": "",
 		"DB_CONNECTION": "", "DB_DATABASE": "", "DB_HOST": "", "DB_PORT": "", "DB_USERNAME": "", "DB_PASSWORD": "", "DB_SSLMODE": "", "DB_SCHEMA": "",
@@ -30,7 +32,11 @@ func TestPreparePersistsPrivateKeyAndOSDataPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Paths.Data != filepath.Join(root, "data", "test-app") || os.Getenv("DB_DATABASE") != filepath.Join(first.Paths.Data, "app.sqlite") || os.Getenv("DB_CONNECTION") != "sqlite" {
+	expectedData := filepath.Join(root, "data", "test-app")
+	if runtime.GOOS == "darwin" {
+		expectedData = filepath.Join(root, "Library", "Application Support", "test-app")
+	}
+	if first.Paths.Data != expectedData || os.Getenv("DB_DATABASE") != filepath.Join(first.Paths.Data, "app.sqlite") || os.Getenv("DB_CONNECTION") != "sqlite" {
 		t.Fatalf("incorrect data paths: %+v", first.Paths)
 	}
 	key := os.Getenv("APP_KEY")
@@ -46,7 +52,7 @@ func TestPreparePersistsPrivateKeyAndOSDataPaths(t *testing.T) {
 	}
 	for _, name := range []string{"settings.json", "app.key"} {
 		info, err := os.Stat(filepath.Join(first.Paths.Config, name))
-		if err != nil || info.Mode().Perm() != 0600 {
+		if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm() != 0600) {
 			t.Fatalf("private %s: %v", name, err)
 		}
 	}
@@ -159,18 +165,26 @@ func TestInvalidConfigurationFailsBeforeBackendAndDoesNotReplaceKey(t *testing.T
 
 func TestUnsafePathsAndSettingsPermissionsRefused(t *testing.T) {
 	isolateSettings(t)
-	t.Setenv("XDG_DATA_HOME", "relative")
+	dataEnv := "XDG_DATA_HOME"
+	if runtime.GOOS == "windows" {
+		dataEnv = "LOCALAPPDATA"
+	} else if runtime.GOOS == "darwin" {
+		dataEnv = "HOME"
+	}
+	t.Setenv(dataEnv, "relative")
 	if _, err := Prepare("app"); err == nil {
 		t.Fatal("accepted relative data path")
 	}
-	t.Setenv("XDG_DATA_HOME", filepath.Join(t.TempDir(), "data"))
+	t.Setenv(dataEnv, filepath.Join(t.TempDir(), "data"))
 	file := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(file, []byte(`{}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("NATIVE_SETTINGS", file)
-	if _, err := Prepare("app"); err == nil {
-		t.Fatal("accepted world-readable settings")
+	if runtime.GOOS != "windows" {
+		if _, err := Prepare("app"); err == nil {
+			t.Fatal("accepted world-readable settings")
+		}
 	}
 	link := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.Symlink(file, link); err != nil {

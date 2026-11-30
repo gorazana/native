@@ -5,7 +5,7 @@ permissions:
   contents: read
 
 env:
-  CORE_CANDIDATE: ea507eb4e183358993f79d1a7eb0c15371611990
+  CORE_CANDIDATE: c1cca83b7a4087d1f1966dcc1c583b89f21b7fb3
 
 jobs:
   verify:
@@ -133,6 +133,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Test the package against its published Go dependencies
+        working-directory: native
+        run: go test -count=1 ./...
       - name: Install type generator
         run: go install github.com/gzuidhof/tygo@v0.2.21
       - name: Run the Windows package test bench
