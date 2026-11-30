@@ -1,8 +1,11 @@
-name: headless-linux
+name: headless
 on: [push, pull_request]
 
 permissions:
   contents: read
+
+env:
+  CORE_CANDIDATE: ea507eb4e183358993f79d1a7eb0c15371611990
 
 jobs:
   verify:
@@ -29,11 +32,19 @@ jobs:
         with:
           go-version: '1.26.11'
           cache-dependency-path: native/go.sum
+      - name: Check out the candidate Core CLI
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: gorazana/core
+          ref: ${{ env.CORE_CANDIDATE }}
+          path: core
+          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+          persist-credentials: false
       - name: Check out the optional identity provider for the login fixture
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: v0.2.0
+          ref: e3d122c7c962aa72199cc23bf99081a5ac3ae621
           path: defender
           token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
           persist-credentials: false
@@ -53,20 +64,18 @@ jobs:
             echo '::error::The ordinary Native descriptor must not import Wails.'
             exit 1
           fi
-      - name: Build the pinned Core CLI
-        working-directory: native
+      - name: Build the checked-out Core CLI
+        working-directory: core
         run: |
-          go mod download github.com/gorazana/core
-          core_dir=$(go list -m -f '{{.Dir}}' github.com/gorazana/core)
-          printf 'CORE_DIR=%s\n' "$core_dir" >> "$GITHUB_ENV"
-          core_version=$(go list -m -f '{{.Version}}' github.com/gorazana/core)
-          go install github.com/gorazana/core/cmd/gorazana@"$core_version"
+          go build -o ../gorazana ./cmd/gorazana
           go install github.com/gzuidhof/tygo@v0.2.21
       - name: Generate and install the native target
         run: |
-          gorazana testbench init --core "$CORE_DIR"
-          gorazana testbench add ./native
+          ./gorazana testbench init --core ./core
+          ./gorazana testbench add ./native
       - name: Compile the generated Linux entry without opening a window
+        env:
+          GORAZANA_TESTBENCH: '1'
         working-directory: .testbench/app
         run: |
           npm run lint
@@ -79,6 +88,53 @@ jobs:
           CGO_ENABLED=1 go build -tags native,production -trimpath -o bin/native ./cmd/native
           test -s bin/native
       - name: Install Defender for the separate real-login fixture
-        run: gorazana testbench add ./defender
+        run: ./gorazana testbench add ./defender
       - name: Prove portable assets and real login without TCP
+        env:
+          GORAZANA_TESTBENCH: '1'
         run: python3 native/testdata/headless-login/run.py --app-dir .testbench/app --output-dir "$RUNNER_TEMP/headless-login-proof"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      GOPRIVATE: github.com/gorazana/*
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GIT_TERMINAL_PROMPT: '0'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
+    steps:
+      - name: Configure private Go module access
+        shell: pwsh
+        run: |
+          if (-not $env:GH_TOKEN) { throw 'Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with read access to the private Gorazana dependencies.' }
+          gh auth setup-git --hostname github.com
+      - name: Check out this package
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: native
+          persist-credentials: false
+      - name: Check out the candidate Core CLI
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: gorazana/core
+          ref: ${{ env.CORE_CANDIDATE }}
+          path: core
+          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: |
+            core/go.sum
+            native/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install type generator
+        run: go install github.com/gzuidhof/tygo@v0.2.21
+      - name: Run the Windows package test bench
+        shell: pwsh
+        run: ./core/.github/scripts/verify-windows.ps1 -Core ./core -Package ./native
