@@ -56,7 +56,7 @@ func appPaths(appID string) (Paths, error) {
 	return p, nil
 }
 
-func privateDirectory(name string) error {
+func checkDirectoryPath(name string) error {
 	if !filepath.IsAbs(name) || filepath.Clean(name) != name {
 		return errors.New("native path must be absolute and clean")
 	}
@@ -71,6 +71,13 @@ func privateDirectory(name string) error {
 		if filepath.Dir(current) == current {
 			break
 		}
+	}
+	return nil
+}
+
+func privateDirectory(name string) error {
+	if err := checkDirectoryPath(name); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(name, 0700); err != nil {
 		return err

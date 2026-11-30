@@ -69,7 +69,11 @@ func TestClientHasOnlySettingsAndCacheAndNeverCallsBackend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{p.Paths.Data, filepath.Join(p.Paths.Config, "app.key")} {
+	localState := []string{p.Paths.Storage, filepath.Join(p.Paths.Data, "app.sqlite"), filepath.Join(p.Paths.Config, "app.key")}
+	if p.Paths.Data != p.Paths.Cache && p.Paths.Data != p.Paths.Config {
+		localState = append(localState, p.Paths.Data)
+	}
+	for _, file := range localState {
 		if _, err := os.Stat(file); !os.IsNotExist(err) {
 			t.Fatalf("client created local app state: %s: %v", file, err)
 		}

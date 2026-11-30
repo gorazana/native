@@ -30,16 +30,22 @@ func PackAssets(public, resources, output, appRoot string, activeModules []strin
 		if err != nil {
 			return err
 		}
-		if out == absolute || strings.HasPrefix(out, absolute+string(filepath.Separator)) || strings.HasPrefix(absolute, out+string(filepath.Separator)) {
+		if treesOverlap(out, absolute) {
 			return errors.New("asset input and output trees must not overlap")
 		}
+	}
+	if filepath.Dir(out) == out {
+		return errors.New("refusing volume root as asset output")
+	}
+	if err := checkDirectoryPath(out); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(out, 0755); err != nil {
 		return err
 	}
-	realOutput, err := filepath.EvalSymlinks(out)
-	if err != nil || realOutput != out {
-		return errors.New("asset output must not contain symlinks")
+	out, err = filepath.EvalSymlinks(out)
+	if err != nil {
+		return err
 	}
 	for name, source := range map[string]string{"public": public, "resources": resources} {
 		root, err := filepath.EvalSymlinks(source)
@@ -50,7 +56,7 @@ func PackAssets(public, resources, output, appRoot string, activeModules []strin
 		if err != nil {
 			return err
 		}
-		if out == root || strings.HasPrefix(out, root+string(filepath.Separator)) || strings.HasPrefix(root, out+string(filepath.Separator)) {
+		if treesOverlap(out, root) {
 			return errors.New("resolved asset input and output trees must not overlap")
 		}
 		if info, err := os.Stat(root); err != nil || !info.IsDir() {
@@ -124,4 +130,16 @@ func PackAssets(public, resources, output, appRoot string, activeModules []strin
 		}
 	}
 	return nil
+}
+
+func treesOverlap(first, second string) bool {
+	rel, err := filepath.Rel(first, second)
+	if err != nil {
+		return false
+	}
+	if rel == "." || filepath.IsLocal(rel) {
+		return true
+	}
+	rel, err = filepath.Rel(second, first)
+	return err == nil && filepath.IsLocal(rel)
 }

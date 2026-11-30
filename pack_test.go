@@ -47,3 +47,18 @@ func TestPackConsolidatesOnlyActiveModuleIconsAndRejectsDuplicates(t *testing.T)
 		t.Fatal("failed pack damaged prior assets")
 	}
 }
+
+func TestPackRejectsSymlinkInOutputBeforeCreatingDirectories(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := PackAssets(filepath.Join(root, "public"), filepath.Join(root, "resources"), filepath.Join(link, "new"), root, nil); err == nil {
+		t.Fatal("accepted symlink in output")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "new")); !os.IsNotExist(err) {
+		t.Fatalf("created directory through output symlink: %v", err)
+	}
+}
