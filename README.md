@@ -6,7 +6,7 @@ hooks, decorated application handler and embedded runner lifecycle. Ordinary web
 builds remain usable: `native.Module()` declares a target, while Wails imports
 exist only in the `native`-tagged `desktop` adapter and generated entry.
 
-The Go module pins core `v0.5.0`. Its package API supports the 0.5 and 0.6 runtime lines. Use a v0.6-compatible Gorazana CLI when installing this manifest, which declares its core range.
+Native v0.1.2 declares support for the core 0.5 and 0.6 runtime lines and pins core `v0.5.0` in its Go module. This patch supports Windows short paths when packaging desktop assets and verifies client-mode storage using Windows application directories.
 
 ## Four configured modes
 
@@ -24,17 +24,13 @@ transfer and broader production rollout remain separate work.
 
 ## Install and build
 
-This revision requires the Core hooks in
-[Core PR #1](https://github.com/gorazana/core/pull/1), commit
-`047249fc6ca24a48a99f93f7ca71b93f7a5bc933`. Its `go.mod` pins that exact
-pseudo-version; Core v0.4.0 predates the target hooks. Use the matching tool to
-create an application before adding Native:
+Use the core v0.6 CLI to read the package’s compatibility range and install Native into a new application.
 
 ```sh
-go install github.com/gorazana/core/cmd/gorazana@v0.4.1-0.20261130161102-047249fc6ca2
+go install github.com/gorazana/core/cmd/gorazana@v0.6.0
 gorazana new myapp
 cd myapp
-gorazana add native
+gorazana add github.com/gorazana/native@v0.1.2
 ```
 
 After adding this package with the Core CLI (`gorazana add native`), install

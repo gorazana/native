@@ -51,7 +51,7 @@ func TestManifestAndTemplatesAgreeAndCompileAsGoSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	metadata := Module().(module.MetadataProvider).Metadata()
-	if metadata.Kind != "target" || !reflect.DeepEqual(metadata.Target, manifest.Target) {
+	if metadata.Kind != "target" || metadata.Version != manifest.Version || !reflect.DeepEqual(metadata.Target, manifest.Target) {
 		t.Fatal("manifest and descriptor target files drifted")
 	}
 	values := map[string]string{"AppModule": "example.test/team/example", "AppName": "example", "AppID": "example.test.team.example"}
