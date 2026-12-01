@@ -6,6 +6,8 @@ func targetFiles() module.TargetMetadata {
 	return module.TargetMetadata{Files: []module.TargetFileMetadata{
 		{Source: "stubs/cmd/native-assets/main.go.stub", Destination: "cmd/native-assets/main.go", Template: true},
 		{Source: "stubs/cmd/native/main.go.stub", Destination: "cmd/native/main.go", Template: true},
+		{Source: "stubs/cmd/native/main_ios.go.stub", Destination: "cmd/native/main_ios.go", Template: true},
+		{Source: "stubs/cmd/native/main_android.go.stub", Destination: "cmd/native/main_android.go", Template: true},
 		{Source: "stubs/config/native_target.go.stub", Destination: "config/native_target.go", Template: true},
 		{Source: "stubs/internal/nativeinit/init.go.stub", Destination: "internal/nativeinit/init.go", Template: true},
 		{Source: "stubs/internal/nativeassets/assets.go.stub", Destination: "internal/nativeassets/assets.go", Template: true},

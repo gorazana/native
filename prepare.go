@@ -28,6 +28,11 @@ type Prepared struct {
 type PrepareOption func(*prepareOptions)
 type prepareOptions struct{ assets fs.FS }
 
+// packagedMode is set by Native's packaging command with -ldflags -X. It is a
+// nonsecret first-install default, never an override of an existing private
+// settings file. Legacy builds keep their original local default.
+var packagedMode = "local"
+
 // WithAssets supplies a filesystem containing public/ and resources/. The
 // generated native entry embeds it at build time; no working-directory change
 // or repository checkout is needed by a packaged application.
@@ -68,6 +73,8 @@ func Prepare(appID string, options ...PrepareOption) (*Prepared, error) {
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
+	} else {
+		s.Mode = target.Mode(packagedMode)
 	}
 	if mode := os.Getenv("NATIVE_MODE"); mode != "" {
 		s.Mode = target.Mode(mode)

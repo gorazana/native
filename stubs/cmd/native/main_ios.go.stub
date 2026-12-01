@@ -1,0 +1,11 @@
+//go:build native && ios
+
+package main
+
+import "C"
+
+// WailsIOSMain is called by the pinned Wails app delegate after UIKit launch,
+// on a background thread. UIKit keeps ownership of the OS main thread.
+//
+//export WailsIOSMain
+func WailsIOSMain() { main() }

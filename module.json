@@ -92,6 +92,16 @@
         "template": true
       },
       {
+        "source": "stubs/cmd/native/main_ios.go.stub",
+        "destination": "cmd/native/main_ios.go",
+        "template": true
+      },
+      {
+        "source": "stubs/cmd/native/main_android.go.stub",
+        "destination": "cmd/native/main_android.go",
+        "template": true
+      },
+      {
         "source": "stubs/config/native_target.go.stub",
         "destination": "config/native_target.go",
         "template": true

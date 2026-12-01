@@ -61,6 +61,71 @@ func TestPreparePersistsPrivateKeyAndOSDataPaths(t *testing.T) {
 	}
 }
 
+func TestPackagedModeOnlyAppliesToFirstInstallation(t *testing.T) {
+	isolateSettings(t)
+	old := packagedMode
+	t.Cleanup(func() { packagedMode = old })
+	packagedMode = "local"
+	installed, err := Prepare("installed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(filepath.Join(installed.Paths.Config, "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	packagedMode = "client"
+	t.Setenv("NATIVE_REMOTE_URL", "https://example.test/app")
+	upgraded, err := Prepare("installed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if upgraded.Settings.Mode != target.Local {
+		t.Fatal("package upgrade replaced the installation's selected mode")
+	}
+	after, err := os.ReadFile(filepath.Join(installed.Paths.Config, "settings.json"))
+	if err != nil || string(before) != string(after) {
+		t.Fatal("package upgrade rewrote private settings")
+	}
+	fresh, err := Prepare("fresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Settings.Mode != target.Client {
+		t.Fatal("new installation ignored the packaged mode")
+	}
+	if _, err := os.Stat(filepath.Join(fresh.Paths.Config, "app.key")); !os.IsNotExist(err) {
+		t.Fatal("client package created a persistent application key")
+	}
+	t.Setenv("NATIVE_MODE", "local")
+	overridden, err := Prepare("fresh")
+	if err != nil || overridden.Settings.Mode != target.Local {
+		t.Fatal("explicit process mode lost precedence")
+	}
+}
+
+func TestMobileSandboxRootsResolveOSAliases(t *testing.T) {
+	root := t.TempDir()
+	physical := filepath.Join(root, "physical")
+	if err := os.Mkdir(physical, 0700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(physical, alias); err != nil {
+		t.Fatal(err)
+	}
+	config, cache, data, err := sandboxRoots(filepath.Join(alias, "config"), filepath.Join(alias, "cache"), filepath.Join(alias, "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config != filepath.Join(physical, "config") || cache != filepath.Join(physical, "cache") || data != filepath.Join(physical, "data") {
+		t.Fatal("mobile sandbox kept an operating-system path alias")
+	}
+	if _, _, _, err := sandboxRoots("relative", cache, data); err == nil {
+		t.Fatal("accepted a relative mobile sandbox")
+	}
+}
+
 func TestClientHasOnlySettingsAndCacheAndNeverCallsBackend(t *testing.T) {
 	isolateSettings(t)
 	t.Setenv("NATIVE_MODE", "client")

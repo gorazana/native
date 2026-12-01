@@ -76,6 +76,12 @@ func TestManifestAndTemplatesAgreeAndCompileAsGoSource(t *testing.T) {
 				t.Fatal(err)
 			}
 			expectedTag := "//go:build native"
+			if file.Destination == "cmd/native/main_android.go" {
+				expectedTag = "//go:build native && android"
+			}
+			if file.Destination == "cmd/native/main_ios.go" {
+				expectedTag = "//go:build native && ios"
+			}
 			if file.Destination == "cmd/native-assets/main.go" {
 				expectedTag = "//go:build !native"
 			}
