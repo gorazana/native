@@ -6,5 +6,126 @@
   "taskfile": "Taskfile.native.yml",
   "request_env": "GORAZANA_NATIVE_BUILD_REQUEST",
   "artifacts_file": "artifacts.json",
-  "targets": []
+  "targets": [
+    {
+      "target": "linux",
+      "task": "package:linux",
+      "hosts": [
+        "linux/amd64"
+      ],
+      "architectures": [
+        "amd64"
+      ],
+      "modes": [
+        "local",
+        "client",
+        "remote-db",
+        "synced"
+      ],
+      "formats": [
+        "deb"
+      ],
+      "destinations": [
+        "desktop"
+      ],
+      "experimental": false,
+      "verification": "build"
+    },
+    {
+      "target": "windows",
+      "task": "package:windows",
+      "hosts": [
+        "windows/amd64"
+      ],
+      "architectures": [
+        "amd64"
+      ],
+      "modes": [
+        "local",
+        "client",
+        "remote-db",
+        "synced"
+      ],
+      "formats": [
+        "nsis"
+      ],
+      "destinations": [
+        "desktop"
+      ],
+      "experimental": false,
+      "verification": "build"
+    },
+    {
+      "target": "darwin",
+      "task": "package:darwin",
+      "hosts": [
+        "darwin/arm64"
+      ],
+      "architectures": [
+        "arm64"
+      ],
+      "modes": [
+        "local",
+        "client",
+        "remote-db",
+        "synced"
+      ],
+      "formats": [
+        "dmg"
+      ],
+      "destinations": [
+        "desktop"
+      ],
+      "experimental": false,
+      "verification": "build"
+    },
+    {
+      "target": "android",
+      "task": "mobile:android",
+      "hosts": [
+        "linux/amd64"
+      ],
+      "architectures": [
+        "arm64"
+      ],
+      "modes": [
+        "local",
+        "client",
+        "remote-db",
+        "synced"
+      ],
+      "formats": [
+        "apk"
+      ],
+      "destinations": [
+        "debug"
+      ],
+      "experimental": true,
+      "verification": "build"
+    },
+    {
+      "target": "ios",
+      "task": "mobile:ios",
+      "hosts": [
+        "darwin/arm64"
+      ],
+      "architectures": [
+        "arm64"
+      ],
+      "modes": [
+        "local",
+        "client",
+        "remote-db",
+        "synced"
+      ],
+      "formats": [
+        "app.zip"
+      ],
+      "destinations": [
+        "simulator"
+      ],
+      "experimental": true,
+      "verification": "build"
+    }
+  ]
 }

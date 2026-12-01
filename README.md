@@ -254,6 +254,8 @@ remains part of the deferred desktop verification.
 The [headless verification report](docs/headless-verification.md) records the
 tested Core commit, reproducible login/sync fixtures, Linux build evidence and
 the exact desktop checks that remain.
+The [packaging verification report](docs/packaging-verification.md) links the
+platform jobs and records their mode, signing and runtime scope.
 
 Headless tests cover configuration, stable keys, client isolation, assets,
 origin/redirect behavior and tenant-pin failures. Linux CI runs these tests and
