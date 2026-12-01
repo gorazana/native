@@ -119,6 +119,8 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: native-package-${{ inputs.target }}-${{ inputs.arch }}-${{ inputs.manager }}
-          path: ${{ runner.temp }}/native-package-${{ inputs.target }}
+          path: |
+            ${{ runner.temp }}/native-package-${{ inputs.target }}/*.json
+            ${{ runner.temp }}/native-package-${{ inputs.target }}/fresh artifacts with spaces/*
           if-no-files-found: warn
           retention-days: 7
