@@ -157,6 +157,10 @@ func hostEnvironment(overrides map[string]string) []string {
 		}
 	}
 	values["GOTOOLCHAIN"] = "local"
+	// Empty environment variables fall back to `go env -w` settings. Disable
+	// that file so a persisted GOFLAGS/GOOS/CC cannot change host preparation.
+	// Explicitly exported module proxy/private settings remain available.
+	values["GOENV"] = "off"
 	for key, value := range overrides {
 		values[key] = value
 	}

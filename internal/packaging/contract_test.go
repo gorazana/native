@@ -105,7 +105,12 @@ func TestStrictRequestJSONAndNoSideEffectsOnInvalidRequest(t *testing.T) {
 	request := linuxRequest(t)
 	data, _ := json.Marshal(request)
 	path := filepath.Join(t.TempDir(), "request.json")
-	for _, invalid := range []string{string(data) + " {}", strings.Replace(string(data), `"schema":1`, `"schema":1,"schema":1`, 1), strings.Replace(string(data), `"schema":1`, `"schema":1,"flags":"-unsafe"`, 1), strings.Repeat(" ", 65537)} {
+	for _, invalid := range []string{string(data) + " {}", strings.Replace(string(data), `"schema":1`, `"schema":1,"schema":1`, 1), strings.Replace(string(data), `"schema":1`, `"schema":1,"flags":"-unsafe"`, 1), strings.Repeat(" ", 65537),
+		strings.Replace(string(data), `"mode":"local"`, `"mode":"local","MODE":"client"`, 1),
+		strings.Replace(string(data), `"mode":"local"`, `"MODE":"local"`, 1),
+		strings.Replace(string(data), `"schema":1`, `"schema":2,"SCHEMA":1`, 1),
+		strings.Replace(string(data), `"schema":1`, `"ſchema":1`, 1),
+	} {
 		if err := os.WriteFile(path, []byte(invalid), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -194,6 +199,9 @@ func TestHostEnvironmentRemovesTargetCompilationState(t *testing.T) {
 	if values["GOTOOLCHAIN"] != "local" {
 		t.Fatal("host toolchain may drift")
 	}
+	if values["GOENV"] != "off" {
+		t.Fatal("host preparation may inherit persisted target/compiler settings")
+	}
 	values = map[string]string{}
 	for _, entry := range hostEnvironment(map[string]string{"GOOS": "android", "GOARCH": "amd64"}) {
 		key, value, _ := strings.Cut(entry, "=")
@@ -201,6 +209,27 @@ func TestHostEnvironmentRemovesTargetCompilationState(t *testing.T) {
 	}
 	if values["GOOS"] != "android" || values["GOARCH"] != "amd64" {
 		t.Fatal("target compilation lost its explicit environment")
+	}
+}
+
+func TestHostGoCommandIgnoresPersistedTargetSettings(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "go.env")
+	if err := os.WriteFile(file, []byte("GOOS=android\nGOARCH=arm64\nGOFLAGS=-tags=native\nCC=foreign-cc\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOENV", file)
+	goCommand := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if runtime.GOOS == "windows" {
+		goCommand += ".exe"
+	}
+	b := builder{ctx: context.Background(), stderr: io.Discard}
+	data, err := b.output(t.TempDir(), nil, goCommand, "env", "GOOS", "GOARCH", "GOFLAGS", "CC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := strings.Split(strings.ReplaceAll(strings.TrimSuffix(string(data), "\n"), "\r\n", "\n"), "\n")
+	if len(values) != 4 || values[0] != runtime.GOOS || values[1] != runtime.GOARCH || values[2] != "" || values[3] == "foreign-cc" {
+		t.Fatalf("host command inherited persisted target state: %q", data)
 	}
 }
 

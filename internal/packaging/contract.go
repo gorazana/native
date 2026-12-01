@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -209,7 +210,7 @@ func readJSON(name string, value any) error {
 	if err != nil {
 		return err
 	}
-	if err := uniqueJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
+	if err := uniqueJSON(json.NewDecoder(bytes.NewReader(data)), reflect.TypeOf(value).Elem()); err != nil {
 		return err
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -223,8 +224,12 @@ func readJSON(name string, value any) error {
 	return nil
 }
 
-// uniqueJSON rejects duplicate object names before decoding critical fields.
-func uniqueJSON(d *json.Decoder) error {
+// uniqueJSON requires exact tagged keys. encoding/json otherwise accepts
+// case-insensitive aliases (including Unicode folds) for struct field names.
+func uniqueJSON(d *json.Decoder, expected reflect.Type) error {
+	for expected.Kind() == reflect.Pointer {
+		expected = expected.Elem()
+	}
 	token, err := d.Token()
 	if err != nil {
 		return err
@@ -235,6 +240,17 @@ func uniqueJSON(d *json.Decoder) error {
 	}
 	switch delim {
 	case '{':
+		if expected.Kind() != reflect.Struct {
+			return errors.New("native JSON object has the wrong type")
+		}
+		fields := map[string]reflect.Type{}
+		for i := 0; i < expected.NumField(); i++ {
+			field := expected.Field(i)
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+			if name != "" && name != "-" {
+				fields[name] = field.Type
+			}
+		}
 		seen := map[string]bool{}
 		for d.More() {
 			key, err := d.Token()
@@ -246,13 +262,20 @@ func uniqueJSON(d *json.Decoder) error {
 				return errors.New("native JSON input contains duplicate object names")
 			}
 			seen[name] = true
-			if err := uniqueJSON(d); err != nil {
+			fieldType, known := fields[name]
+			if !known {
+				return fmt.Errorf("native JSON input contains unknown field %q", name)
+			}
+			if err := uniqueJSON(d, fieldType); err != nil {
 				return err
 			}
 		}
 	case '[':
+		if expected.Kind() != reflect.Slice && expected.Kind() != reflect.Array {
+			return errors.New("native JSON array has the wrong type")
+		}
 		for d.More() {
-			if err := uniqueJSON(d); err != nil {
+			if err := uniqueJSON(d, expected.Elem()); err != nil {
 				return err
 			}
 		}

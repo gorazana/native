@@ -69,7 +69,9 @@ store submission are outside schema 1's initial recipes.
 Core creates a temporary request file outside a fresh staging output directory
 and sets `GORAZANA_NATIVE_BUILD_REQUEST` to its absolute clean path. The
 request is one UTF-8 JSON object, at most 64 KiB. Unknown fields, duplicate
-object names and trailing JSON values are rejected.
+object names and trailing JSON values are rejected. Field names must match
+the exact lower-case schema spelling; case variants and Unicode aliases are
+not accepted as alternate names.
 
 ```json
 {
@@ -100,6 +102,8 @@ wails3 task --taskfile Taskfile.native.yml package:linux
 The task's target argument is fixed and must match the request. Core must run
 the task on the host, without target `GOOS`/`GOARCH` overrides. The helper
 clears inherited compiler and target variables for its child host commands,
+runs Go with `GOENV=off` to prevent persisted `go env -w` settings from
+reintroducing target flags (explicit exported module/proxy settings remain),
 runs the selected manager's `run build`, then runs `go run ./cmd/native-assets`.
 Only after both succeed does it compile the target, always with
 `-tags native,production`, `-trimpath`, `-buildvcs=false`, and `./cmd/native`.
