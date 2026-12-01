@@ -248,6 +248,40 @@ func TestSimulatorArchivePreservesBundleAndExecutableMode(t *testing.T) {
 	}
 }
 
+func TestMobileMetadataUsesPlatformValidIdentifiersAndMonotonicVersions(t *testing.T) {
+	metadata := Metadata{Schema: 1, AppID: "example-app", Name: "example", Version: "1.2.3", Description: "Example app", Company: "Example", Icon: "build/native/icons/application.png", MobileApplicationID: "com.example.my_app"}
+	if err := metadata.ValidateFor("android"); err != nil {
+		t.Fatal(err)
+	}
+	if err := metadata.ValidateFor("ios"); err == nil {
+		t.Fatal("accepted an Android-only underscore in an iOS bundle identifier")
+	}
+	metadata.MobileApplicationID = "com.example.myapp"
+	if err := metadata.ValidateFor("ios"); err != nil {
+		t.Fatal(err)
+	}
+	previous := 0
+	for _, version := range []string{"0.0.0", "0.0.1", "0.1.0", "1.0.0", "1.2.3", "999.999.999"} {
+		code, err := androidVersionCode(version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code <= previous || code > 2100000000 {
+			t.Fatalf("invalid/non-increasing Android version code for %s: %d", version, code)
+		}
+		previous = code
+	}
+	code, err := androidVersionCode("1.2.3")
+	if err != nil || code != 1002004 {
+		t.Fatal("Android version-code mapping changed")
+	}
+	for _, version := range []string{"1.2.1000", "1000.0.0", "01.2.3", "1.2.-3", "1.2", "1.2.3-beta"} {
+		if _, err := androidVersionCode(version); err == nil {
+			t.Fatalf("accepted unsupported Android version %q", version)
+		}
+	}
+}
+
 func TestPhysicalResourceIsExclusiveAndCleanupPreservesEdits(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "input.syso")

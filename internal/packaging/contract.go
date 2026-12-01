@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -91,7 +92,7 @@ type Result struct {
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,79}$`)
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 var mobileIDPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
-var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func (r Request) Validate(task, hostOS, hostArch string) error {
 	if r.Schema != Schema {
@@ -163,6 +164,37 @@ func (m Metadata) Validate() error {
 		return errors.New("mobile_application_id must be a lowercase reverse-domain Android application ID")
 	}
 	return nil
+}
+
+func (m Metadata) ValidateFor(target string) error {
+	if err := m.Validate(); err != nil {
+		return err
+	}
+	if target == "ios" && strings.Contains(m.MobileApplicationID, "_") {
+		return errors.New("iOS mobile_application_id cannot contain underscores; use a stable identifier valid on both platforms")
+	}
+	if target == "android" {
+		_, err := androidVersionCode(m.Version)
+		return err
+	}
+	return nil
+}
+
+// androidVersionCode preserves semantic-version ordering within the documented
+// 0..999 bounds, and gives 0.0.0 a valid positive Android version code.
+func androidVersionCode(version string) (int, error) {
+	if !versionPattern.MatchString(version) {
+		return 0, errors.New("Android version must be canonical major.minor.patch")
+	}
+	code := 0
+	for _, part := range strings.Split(version, ".") {
+		value, err := strconv.Atoi(part)
+		if err != nil || value > 999 {
+			return 0, errors.New("Android version components must be between 0 and 999")
+		}
+		code = code*1000 + value
+	}
+	return code + 1, nil
 }
 
 func readJSON(name string, value any) error {

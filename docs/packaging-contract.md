@@ -177,6 +177,14 @@ identifier; its version is numeric `major.minor.patch`. The PNG source is
 `build/native/icons/application.png`; the shipped image and SVGs are explicit
 placeholders for the application owner to replace.
 
+Android writes that exact version into Gradle's `versionName` and derives
+`versionCode = major * 1,000,000 + minor * 1,000 + patch + 1`. Each Android
+version component must be between 0 and 999, with no leading zeros; the result
+is positive, bounded below Android's limit, and increases in semantic-version
+order. Metadata `0.1.0` therefore produces version code `1001`, not Wails'
+generic default `1`. Changing the applicationId still creates a different
+installation; keep it stable across upgrades.
+
 Every package embeds only its requested mode through Native's own linker
 variable. Precedence is:
 
@@ -199,6 +207,10 @@ the explicit valid reverse-domain metadata value or
 This preserves existing desktop storage identity and avoids Core AppID's
 hyphen suffix in Android package identifiers. The actual Gradle applicationId
 is adapted before building, not just described in metadata.
+
+An explicit override used for iOS must also satisfy Apple's bundle-identifier
+rules: underscores are rejected for iOS even though Android accepts them.
+The generated default identifier is valid for both platforms.
 
 Native inserts `NativeStorage.prepare(this)` before `new WailsBridge(this)`.
 It uses Android's private `getFilesDir()` and `getCacheDir()` to set process

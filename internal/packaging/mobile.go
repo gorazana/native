@@ -33,6 +33,16 @@ func (b *builder) android() (Artifact, error) {
 	if err := replaceOnce(filepath.Join(project, "app", "build.gradle"), `applicationId "com.wails.app"`, `applicationId "`+b.mobileID()+`"`); err != nil {
 		return Artifact{}, err
 	}
+	versionCode, err := androidVersionCode(b.metadata.Version)
+	if err != nil {
+		return Artifact{}, err
+	}
+	if err := replaceOnce(filepath.Join(project, "app", "build.gradle"), "        versionCode 1", fmt.Sprintf("        versionCode %d", versionCode)); err != nil {
+		return Artifact{}, err
+	}
+	if err := replaceOnce(filepath.Join(project, "app", "build.gradle"), `versionName "1.0"`, `versionName "`+b.metadata.Version+`"`); err != nil {
+		return Artifact{}, err
+	}
 	if err := replaceOnce(filepath.Join(java, "MainActivity.java"), "        bridge = new WailsBridge(this);", "        NativeStorage.prepare(this);\n        bridge = new WailsBridge(this);"); err != nil {
 		return Artifact{}, err
 	}
