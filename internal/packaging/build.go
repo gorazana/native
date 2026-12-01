@@ -49,11 +49,8 @@ func Build(ctx context.Context, task string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	var metadata Metadata
-	if err := readJSON(filepath.Join(root, "build", "native", "package.json"), &metadata); err != nil {
-		return err
-	}
-	if err := metadata.ValidateFor(request.Target); err != nil {
+	metadata, err := readMetadata(filepath.Join(root, "build", "native", "package.json"), request.Target)
+	if err != nil {
 		return err
 	}
 	if err := emptyOutput(request.OutputDir, root); err != nil {

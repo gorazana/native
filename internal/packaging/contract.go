@@ -4,6 +4,7 @@ package packaging
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,7 +91,7 @@ type Result struct {
 	Artifacts    []Artifact `json:"artifacts"`
 }
 
-var namePattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,79}$`)
+var applicationNamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 var mobileIDPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
@@ -150,8 +151,8 @@ func (r Request) Validate(task, hostOS, hostArch string) error {
 }
 
 func (m Metadata) Validate() error {
-	if m.Schema != Schema || !idPattern.MatchString(m.AppID) || !namePattern.MatchString(m.Name) || !versionPattern.MatchString(m.Version) {
-		return errors.New("native package metadata requires schema 1, a stable app_id, a lowercase file-safe name and a numeric three-part version")
+	if m.Schema != Schema || !idPattern.MatchString(m.AppID) || !applicationNamePattern.MatchString(m.Name) || !versionPattern.MatchString(m.Version) {
+		return errors.New("native package metadata requires schema 1, a stable app_id, a file-safe application name and a numeric three-part version")
 	}
 	for _, value := range []string{m.Company, m.Description} {
 		if value == "" || len(value) > 300 || strings.ContainsAny(value, "\r\n\t\x00\"`$<>\\") {
@@ -179,6 +180,40 @@ func (m Metadata) ValidateFor(target string) error {
 		return err
 	}
 	return nil
+}
+
+func readMetadata(name, target string) (Metadata, error) {
+	var metadata Metadata
+	if err := readJSON(name, &metadata); err != nil {
+		return Metadata{}, err
+	}
+	if err := metadata.ValidateFor(target); err != nil {
+		return Metadata{}, err
+	}
+	metadata.Name = packageName(metadata.Name)
+	return metadata, nil
+}
+
+// packageName resolves an already validated application name for all package
+// formats. Core's published AppName may start with a digit or contain capitals;
+// its AppID is a separate storage/installation identity and is never changed.
+func packageName(name string) string {
+	resolved := strings.TrimRight(strings.ToLower(strings.ReplaceAll(name, "_", "-")), ".")
+	base, _, _ := strings.Cut(resolved, ".")
+	reserved := base == "con" || base == "prn" || base == "aux" || base == "nul"
+	if len(base) == 4 && (strings.HasPrefix(base, "com") || strings.HasPrefix(base, "lpt")) && base[3] >= '1' && base[3] <= '9' {
+		reserved = true
+	}
+	// Debian package names need at least two characters; Windows disallows
+	// device names even with an extension and trims trailing periods.
+	if len(resolved) < 2 || resolved[0] < 'a' || resolved[0] > 'z' || reserved {
+		resolved = "app-" + resolved
+	}
+	if len(resolved) > 80 {
+		digest := sha256.Sum256([]byte(name))
+		resolved = fmt.Sprintf("%s-%x", resolved[:63], digest[:8])
+	}
+	return resolved
 }
 
 // androidVersionCode preserves semantic-version ordering within the documented

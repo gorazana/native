@@ -72,6 +72,9 @@ takes precedence, followed by explicit `NATIVE_MODE`/`NATIVE_REMOTE_URL`
 process overrides. Client and synced packages still need a remote URL;
 remote-db packages still need privately provisioned PostgreSQL settings.
 Packaging does not include settings files, credentials, databases or app keys.
+Native normalizes the package metadata name for platform filenames and package
+formats (`MyApp` becomes `myapp`, `1app` becomes `app-1app`), keeping the original
+application ID and private storage identity unchanged.
 
 Android debug packages and iOS arm64 simulator bundles remain experimental.
 The Android Java host prepares private paths before loading the Go library;

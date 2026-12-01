@@ -120,6 +120,17 @@ def main() -> None:
             raise RuntimeError("package is not a new nonempty regular file")
         if package.resolve().parent != staging:
             raise RuntimeError("artifact escaped staging")
+        extension = {"deb": ".deb", "dmg": ".dmg", "nsis": "-installer.exe", "apk": "-debug.apk", "app.zip": ".app.zip"}[request["format"]]
+        suffix = f"-{args.target}-{args.arch}-{args.mode}{extension}"
+        if not package.name.endswith(suffix):
+            raise RuntimeError("artifact filename differs from the requested target, architecture or mode")
+        # Native resolves Core's application name for platform packaging. Read
+        # that resolved name from its checked artifact identity, without
+        # duplicating the normalizer or changing the stable metadata app_id.
+        package_name = package.name[:-len(suffix)]
+        if not re.fullmatch(r"[a-z][a-z0-9.-]{1,79}", package_name) or package_name.endswith("."):
+            raise RuntimeError("artifact has an unsafe resolved package name")
+        report["package_name"] = package_name
         with package.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         report["artifacts"] = [dict(artifact, size=package.stat().st_size, sha256=digest)]
@@ -129,7 +140,7 @@ def main() -> None:
                 raise RuntimeError("deb architecture differs from the request")
             extracted = evidence / "extracted package"
             run(["dpkg-deb", "--extract", str(package), str(extracted)])
-            binary = extracted / "usr/bin" / metadata["name"]
+            binary = extracted / "usr/bin" / package_name
             if not binary.is_file() or not os.access(binary, os.X_OK):
                 raise RuntimeError("deb has no executable application")
             if args.installed_runtime:
@@ -139,12 +150,12 @@ def main() -> None:
             mount.mkdir()
             run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", str(mount), str(package)])
             try:
-                bundle = mount / (metadata["name"] + ".app")
+                bundle = mount / (package_name + ".app")
                 run(["codesign", "--verify", "--deep", "--strict", str(bundle)])
                 if not (mount / "Applications").is_symlink():
                     raise RuntimeError("DMG lacks its Applications install shortcut")
                 if args.installed_runtime:
-                    provision(bundle / "Contents/MacOS" / metadata["name"])
+                    provision(bundle / "Contents/MacOS" / package_name)
             finally:
                 run(["hdiutil", "detach", str(mount)])
         elif args.target == "windows":
@@ -157,7 +168,7 @@ def main() -> None:
                 # quoting only the executable, not Python's whole /D= token.
                 run(subprocess.list2cmdline([str(package)]) + " /S /D=" + str(installed))
                 try:
-                    provision(installed / (metadata["name"] + ".exe"))
+                    provision(installed / (package_name + ".exe"))
                 finally:
                     uninstaller = installed / "uninstall.exe"
                     if uninstaller.exists():
@@ -207,7 +218,7 @@ def main() -> None:
                         raise RuntimeError("simulator archive contains an escaping path")
                     archive.extract(entry, extracted)
                     destination_path.chmod((entry.external_attr >> 16) & 0o777)
-            bundle = extracted / (metadata["name"] + ".app")
+            bundle = extracted / (package_name + ".app")
             info = plistlib.loads((bundle / "Info.plist").read_bytes())
             app_id = metadata["mobile_application_id"] or "app.gorazana.x" + hashlib.sha256(metadata["app_id"].encode()).hexdigest()[:24]
             if info["CFBundleIdentifier"] != app_id or info["CFBundleShortVersionString"] != metadata["version"] or info["CFBundleVersion"] != metadata["version"]:

@@ -176,8 +176,16 @@ signing.
 
 `build/native/package.json` contains nonsecret application name, version,
 company, description, existing stable desktop `app_id`, icon location, and
-optional `mobile_application_id`. The package name is a lowercase, file-safe
-identifier; its version is numeric `major.minor.patch`. The PNG source is
+optional `mobile_application_id`. Its `name` starts as Core's application name.
+Native resolves it for packaging without rewriting this file: lowercase,
+underscores replaced by hyphens, trailing periods removed, and `app-` prefixed
+when needed for a leading letter, a two-character minimum or a Windows reserved
+device name. Names over 80 characters use a 63-character prefix plus a hyphen
+and 16 hexadecimal SHA-256 characters of the original name. Already portable
+names remain unchanged: `MyApp` becomes `myapp`, `1app` becomes `app-1app`, and
+`my-app.v2` remains `my-app.v2`. This affects package, binary and bundle names;
+the original `app_id`, mobile identity and private storage paths stay unchanged.
+The version is numeric `major.minor.patch`. The PNG source is
 `build/native/icons/application.png`; the shipped image and SVGs are explicit
 placeholders for the application owner to replace.
 
