@@ -114,6 +114,14 @@ jobs:
             --app .testbench/app --target "$TARGET" --arch "$TARGET_ARCH" \
             --manager "$PACKAGE_MANAGER" --output "$RUNNER_TEMP/native-package-$TARGET" \
             "${runtime_args[@]}"
+          case "$TARGET" in
+            linux|darwin|windows)
+              python3 native/.github/scripts/verify-native-packaging.py \
+                --app .testbench/app --target "$TARGET" --arch "$TARGET_ARCH" \
+                --manager "$PACKAGE_MANAGER" --mode synced --installed-runtime \
+                --output "$RUNNER_TEMP/native-package-$TARGET-synced"
+              ;;
+          esac
       - name: Preserve package and evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -122,5 +130,7 @@ jobs:
           path: |
             ${{ runner.temp }}/native-package-${{ inputs.target }}/*.json
             ${{ runner.temp }}/native-package-${{ inputs.target }}/fresh artifacts with spaces/*
+            ${{ runner.temp }}/native-package-${{ inputs.target }}-synced/*.json
+            ${{ runner.temp }}/native-package-${{ inputs.target }}-synced/fresh artifacts with spaces/*
           if-no-files-found: warn
           retention-days: 7
