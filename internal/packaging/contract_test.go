@@ -247,3 +247,41 @@ func TestSimulatorArchivePreservesBundleAndExecutableMode(t *testing.T) {
 		t.Fatal("archive lost executable permissions")
 	}
 }
+
+func TestPhysicalResourceIsExclusiveAndCleanupPreservesEdits(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "input.syso")
+	destination := filepath.Join(root, "native_windows_amd64.syso")
+	if err := os.WriteFile(source, []byte("generated resource"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cleanup, err := stageResource(source, destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(destination); err != nil || string(data) != "generated resource" {
+		t.Fatal("Go's archive packer cannot open the staged resource")
+	}
+	if _, err := stageResource(source, destination); err == nil {
+		t.Fatal("overwrote an existing main-package resource")
+	}
+	if err := cleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(destination); !os.IsNotExist(err) {
+		t.Fatal("left generated resource after successful cleanup")
+	}
+	cleanup, err = stageResource(source, destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(destination, []byte("application edit"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanup(); err == nil {
+		t.Fatal("deleted an edited resource")
+	}
+	if data, err := os.ReadFile(destination); err != nil || string(data) != "application edit" {
+		t.Fatal("lost application-owned edits")
+	}
+}

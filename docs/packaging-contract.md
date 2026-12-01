@@ -110,8 +110,12 @@ It must not contain the application's source directory. Paths containing
 spaces are supported; build commands receive argument arrays. Intermediate
 generated Wails build files live in a separate temporary directory and are
 removed after the build. Existing `bin` output is never used as a package
-source. Windows resources are added to `cmd/native` through a Go overlay,
-without leaving a `.syso` file in the checkout.
+source. Windows resources use an exclusively created temporary `.syso` file
+in `cmd/native`, because Go 1.26.11's archive packer requires a physical resource
+even when the package loader discovers one through an overlay. Cleanup runs
+after compilation and refuses to remove a replaced or edited file. A forced
+process kill can leave that explicit generated filename; the next build fails
+closed instead of overwriting it.
 
 ## Result and publication
 

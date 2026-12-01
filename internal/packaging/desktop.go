@@ -1,7 +1,9 @@
 package packaging
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -96,19 +98,17 @@ func (b *builder) windows() (Artifact, error) {
 		"-info", filepath.Join(b.assets, "windows", "info.json"), "-out", resource); err != nil {
 		return Artifact{}, err
 	}
-	// The Go overlay adds the resource to the correct main package without
-	// leaving generated .syso files in the application checkout.
-	virtual := filepath.Join(b.root, "cmd", "native", "gorazana_native_windows_"+b.request.Arch+".syso")
-	if _, err := os.Lstat(virtual); !os.IsNotExist(err) {
-		return Artifact{}, fmt.Errorf("native resource overlay would hide an application-owned file: %s", virtual)
-	}
-	overlay, _ := json.Marshal(map[string]any{"Replace": map[string]string{virtual: resource}})
-	overlayPath := filepath.Join(b.work, "resource-overlay.json")
-	if err := writeFile(overlayPath, overlay); err != nil {
+	// Go 1.26 discovers overlay-only .syso files but its archive packer opens
+	// their physical path. Use an exclusive file in the real main package.
+	// Never overwrite an application-owned file, and retain unexpected edits.
+	physical := filepath.Join(b.root, "cmd", "native", "gorazana_native_windows_"+b.request.Arch+".syso")
+	cleanup, err := stageResource(resource, physical)
+	if err != nil {
 		return Artifact{}, err
 	}
 	binary := filepath.Join(binDir, b.metadata.Name+".exe")
-	if err := b.compile(binary, map[string]string{"GOOS": "windows", "GOARCH": b.request.Arch, "CGO_ENABLED": "0"}, "-overlay", overlayPath); err != nil {
+	buildErr := b.compile(binary, map[string]string{"GOOS": "windows", "GOARCH": b.request.Arch, "CGO_ENABLED": "0"})
+	if err := errors.Join(buildErr, cleanup()); err != nil {
 		return Artifact{}, err
 	}
 	nsis := filepath.Join(b.assets, "windows", "nsis")
@@ -125,6 +125,44 @@ func (b *builder) windows() (Artifact, error) {
 		return Artifact{}, err
 	}
 	return b.collect(filepath.Join(binDir, b.metadata.Name+"-"+b.request.Arch+"-installer.exe"), "-installer.exe", "nsis", "unsigned")
+}
+
+func stageResource(source, destination string) (func() error, error) {
+	if _, err := regularFile(source); err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if err != nil {
+		return nil, fmt.Errorf("cannot exclusively stage Native resource %s: %w", destination, err)
+	}
+	identity, statErr := file.Stat()
+	_, writeErr := file.Write(data)
+	if err := errors.Join(statErr, writeErr, file.Close()); err != nil {
+		_ = os.Remove(destination)
+		return nil, err
+	}
+	digest := sha256.Sum256(data)
+	return func() error {
+		current, err := os.Lstat(destination)
+		if err != nil {
+			return err
+		}
+		if !current.Mode().IsRegular() || !os.SameFile(identity, current) {
+			return fmt.Errorf("Native resource was replaced; retained %s", destination)
+		}
+		data, err := os.ReadFile(destination)
+		if err != nil {
+			return err
+		}
+		if sha256.Sum256(data) != digest {
+			return fmt.Errorf("Native resource was edited; retained %s", destination)
+		}
+		return os.Remove(destination)
+	}, nil
 }
 
 func replaceOnce(name, old, replacement string) error {
