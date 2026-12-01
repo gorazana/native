@@ -233,6 +233,13 @@ installing Unix signal handlers. Android's Wails shutdown and desktop shutdown
 use the same worker drain. Mobile force termination may omit callbacks;
 background execution and suspension/resume replication are not promised.
 
+The pinned Android asset bridge does not forward ordinary HTTP request bodies
+from WebView interception. Wails supplies a separate JavaScript bridge for its
+own runtime calls; it does not turn application HTTP forms or login POSTs into
+those calls. Local Android form/login/upload behavior therefore remains a
+known transport limitation, beyond the build-only capability advertised here.
+See the pinned [Android request bridge and transport comment](https://github.com/wailsapp/wails/blob/v3.0.0/v3/pkg/application/application_android.go).
+
 ## Host prerequisites and verification
 
 Use the exact Go and Wails versions above. Desktop Linux needs GTK4,
@@ -261,8 +268,13 @@ Run `.github/scripts/verify-native-packaging.py` against a generated application
 with Native installed. Its arguments are `--app`, `--target`, `--arch`,
 `--manager`, `--output` and optional `--mode`. The output directory must not
 exist. `--installed-runtime` additionally provisions the actual desktop
-package's private local datastore from an unrelated working directory;
+package's private SQLite datastore from an unrelated working directory in
+`local` or `synced` mode;
 Windows installs and uninstalls the per-user NSIS package for that proof.
+For `--mode synced`, the script supplies only a synthetic remote URL, starts
+without private settings or a process mode override, and checks that the
+installed executable persists the requested mode. This verifies the packaged
+non-default mode without exercising remote connectivity or replication.
 `--mobile-runtime` additionally installs/launches on an already-running
 emulator or simulator. It never fabricates a desktop session or silently
 creates a device.

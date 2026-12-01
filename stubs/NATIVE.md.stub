@@ -78,6 +78,9 @@ The Android Java host prepares private paths before loading the Go library;
 its bridge registration does not call JNI during Go initialization. iOS uses
 its sandbox HOME and starts through the Wails delegate after UIKit launch.
 Neither mobile recipe promises background execution or an App Store release.
+The pinned Android asset bridge does not forward ordinary application HTTP
+request bodies; local forms, login POSTs and uploads remain a known transport
+limitation. Mobile build verification does not establish those runtime flows.
 
 Headless tests and compilation do not verify a WebView. Interactive login,
 forms, uploads, cookie behavior, development startup, signing, packaging,

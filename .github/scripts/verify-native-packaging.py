@@ -39,7 +39,7 @@ def main() -> None:
     parser.add_argument("--manager", required=True, choices=["npm", "pnpm"])
     parser.add_argument("--output", "--output-dir", required=True, type=Path)
     parser.add_argument("--mode", default="local", choices=["local", "client", "remote-db", "synced"])
-    parser.add_argument("--installed-runtime", action="store_true", help="Run headless provisioning from the actual desktop package; Windows also installs/uninstalls its NSIS package")
+    parser.add_argument("--installed-runtime", action="store_true", help="Run local or synced headless provisioning from the actual desktop package; Windows also installs/uninstalls its NSIS package")
     parser.add_argument("--mobile-runtime", action="store_true", help="Install/launch on an already running Android emulator or iOS simulator")
     args = parser.parse_args()
     app, evidence = args.app.resolve(), args.output.resolve()
@@ -72,13 +72,18 @@ def main() -> None:
         return result.stdout
 
     def provision(executable: Path) -> None:
-        if args.mode != "local":
-            raise RuntimeError("headless package provisioning requires local mode; other modes need separately provisioned private settings")
+        if args.mode not in ["local", "synced"]:
+            raise RuntimeError("headless package provisioning requires local or synced mode; other modes need separately provisioned private settings")
         home = evidence / "private runtime"
         home.mkdir()
         runtime_env = dict(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "config"), LOCALAPPDATA=str(home / "data"),
                            XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"), XDG_DATA_HOME=str(home / "data"),
                            NATIVE_SETTINGS="", NATIVE_MODE="", NATIVE_REMOTE_URL="", DISPLAY="", WAYLAND_DISPLAY="")
+        if args.mode == "synced":
+            # Satisfy mode validation without a mode override or existing
+            # settings. Artisan migration uses SQLite and does not connect to
+            # this synthetic endpoint or exercise a replication service.
+            runtime_env["NATIVE_REMOTE_URL"] = "https://native-proof.invalid"
         unrelated = evidence / "unrelated working directory"
         unrelated.mkdir()
         run([str(executable), "artisan", "migrate"], unrelated, runtime_env)
@@ -87,9 +92,12 @@ def main() -> None:
         keys = list(home.rglob("app.key"))
         if len(stores) != 1 or stores[0].stat().st_size == 0 or len(settings) != 1 or len(keys) != 1:
             raise RuntimeError("installed package did not provision one private Native store/key/settings set")
-        if json.loads(settings[0].read_text(encoding="utf-8"))["mode"] != "local":
+        if json.loads(settings[0].read_text(encoding="utf-8"))["mode"] != args.mode:
             raise RuntimeError("installed binary lost the packaged mode default")
         report["runtime"] = "headless installed-package provisioning verified; WebView not opened"
+        report["packaged_mode_default_verified"] = args.mode
+        if args.mode == "synced":
+            report["runtime"] += "; remote connectivity and replication not exercised"
         report["private_store"] = str(stores[0].relative_to(evidence))
 
     try:
