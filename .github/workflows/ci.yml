@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# Superseded verification may stop; an approved release has its own queue and
+# cannot be cancelled by a later branch push or non-release manual run.
+concurrency:
+  group: native-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.release_minor && 'release' || 'verify' }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_minor) }}
+
 env:
   CORE_CANDIDATE: c1cca83b7a4087d1f1966dcc1c583b89f21b7fb3
 
@@ -161,6 +167,7 @@ jobs:
         run: ./core/.github/scripts/verify-windows.ps1 -Core ./core -Package ./native
 
   package_linux:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/package-proof.yml
     secrets: inherit
     with:
@@ -180,6 +187,7 @@ jobs:
       manager: npm
 
   package_darwin:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/package-proof.yml
     secrets: inherit
     with:
@@ -189,6 +197,7 @@ jobs:
       manager: pnpm
 
   package_android:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/package-proof.yml
     secrets: inherit
     with:
@@ -198,6 +207,7 @@ jobs:
       manager: npm
 
   package_ios:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/package-proof.yml
     secrets: inherit
     with:
