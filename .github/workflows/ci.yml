@@ -160,14 +160,63 @@ jobs:
         shell: pwsh
         run: ./core/.github/scripts/verify-windows.ps1 -Core ./core -Package ./native
 
+  package_linux:
+    uses: ./.github/workflows/package-proof.yml
+    secrets: inherit
+    with:
+      runner: ubuntu-24.04
+      target: linux
+      arch: amd64
+      manager: npm
+
+  package_windows:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/package-proof.yml
+    secrets: inherit
+    with:
+      runner: windows-latest
+      target: windows
+      arch: amd64
+      manager: npm
+
+  package_darwin:
+    uses: ./.github/workflows/package-proof.yml
+    secrets: inherit
+    with:
+      runner: macos-15
+      target: darwin
+      arch: arm64
+      manager: pnpm
+
+  package_android:
+    uses: ./.github/workflows/package-proof.yml
+    secrets: inherit
+    with:
+      runner: ubuntu-24.04
+      target: android
+      arch: arm64
+      manager: npm
+
+  package_ios:
+    uses: ./.github/workflows/package-proof.yml
+    secrets: inherit
+    with:
+      runner: macos-15
+      target: ios
+      arch: arm64
+      manager: pnpm
+
   # The dispatch itself runs every required job, including Windows, before tagging.
   tag_minor_release:
-    needs: [verify, windows]
+    needs: [verify, windows, package_linux, package_windows, package_darwin, package_android, package_ios]
     if: >-
       always() && !cancelled() &&
       github.event_name == 'workflow_dispatch' && inputs.release_minor &&
       github.repository == 'gorazana/native' && github.ref == 'refs/heads/main' &&
-      needs.verify.result == 'success' && needs.windows.result == 'success'
+      needs.verify.result == 'success' && needs.windows.result == 'success' &&
+      needs.package_linux.result == 'success' && needs.package_windows.result == 'success' &&
+      needs.package_darwin.result == 'success' && needs.package_android.result == 'success' &&
+      needs.package_ios.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
