@@ -237,3 +237,18 @@ sign with the appropriate Developer ID/entitlements and notarize the package.
 Linux package creation and all signing credentials remain release-owner tasks.
 iOS and Android are experimental in Wails v3 and are not claimed supported by
 these headless checks.
+
+## Minor releases
+
+Prepare the next stable `0.N.0` in the canonical package manifest and descriptor,
+and put `[release:next-minor]` in the actual commit on `main`. Run the `headless`
+workflow manually on `main` with `release_minor=true`. The default is false;
+pushes and pull requests never create tags. The next minor after `v0.1.2` is
+`v0.2.0`.
+
+The same manual run must finish every required Linux and Windows verification
+job before the release job can run. The script checks the actual Git commit's
+marker, exact current main SHA, package identity and next declared minor. It
+creates one immutable tag. Repeating the same tag/commit is a no-op; a conflicting
+tag, moved main or second minor for the same commit fails. A tag written by the
+workflow token does not need to trigger another workflow to supply Windows proof.

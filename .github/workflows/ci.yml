@@ -5,6 +5,12 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_minor:
+        description: Create the next minor tag after every verification job succeeds
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +27,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
+      GOTOOLCHAIN: local
       GOMAXPROCS: '2'
       GOFLAGS: '-p=2 -buildvcs=false'
       TESTBENCH_APP: .testbench/app
@@ -29,6 +36,9 @@ jobs:
         with:
           path: native
           persist-credentials: false
+      - name: Verify release guard
+        working-directory: native
+        run: python3 -m unittest discover -s .github/scripts -p 'test_tag_package_release.py' -v
       - name: Configure private module read access
         if: github.event.repository.private
         run: |
@@ -149,3 +159,29 @@ jobs:
       - name: Run the Windows package test bench
         shell: pwsh
         run: ./core/.github/scripts/verify-windows.ps1 -Core ./core -Package ./native
+
+  # The dispatch itself runs every required job, including Windows, before tagging.
+  tag_minor_release:
+    needs: [verify, windows]
+    if: >-
+      always() && !cancelled() &&
+      github.event_name == 'workflow_dispatch' && inputs.release_minor &&
+      github.repository == 'gorazana/native' && github.ref == 'refs/heads/main' &&
+      needs.verify.result == 'success' && needs.windows.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: native-minor-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify release guard
+        run: python3 -m unittest discover -s .github/scripts -p 'test_tag_package_release.py' -v
+      - name: Create the next immutable minor tag for the verified main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/tag-package-release.py
