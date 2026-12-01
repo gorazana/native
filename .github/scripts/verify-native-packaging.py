@@ -17,12 +17,21 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
 
 
+def configure_output() -> None:
+    # Windows pipes may default to a legacy code page even when the child tools
+    # emit UTF-8. Keep their Unicode diagnostics printable in hosted CI logs.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main() -> None:
+    configure_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", "--app-dir", required=True, type=Path)
     parser.add_argument("--target", required=True, choices=["linux", "darwin", "windows", "android", "ios"])
@@ -37,13 +46,13 @@ def main() -> None:
     evidence.mkdir(parents=True, exist_ok=False)
     staging = evidence / "fresh artifacts with spaces"
     staging.mkdir()
-    metadata = json.loads((app / "build/native/package.json").read_text())
+    metadata = json.loads((app / "build/native/package.json").read_text(encoding="utf-8"))
     formats = {"linux": "deb", "darwin": "dmg", "windows": "nsis", "android": "apk", "ios": "app.zip"}
     destination = {"android": "debug", "ios": "simulator"}.get(args.target, "desktop")
     request = dict(schema=1, manager=args.manager, target=args.target, arch=args.arch, mode=args.mode,
                    format=formats[args.target], destination=destination, output_dir=str(staging))
     request_file = evidence / "request.json"
-    request_file.write_text(json.dumps(request, indent=2) + "\n")
+    request_file.write_text(json.dumps(request, indent=2) + "\n", encoding="utf-8")
     env = dict(os.environ, GORAZANA_NATIVE_BUILD_REQUEST=str(request_file), GORAZANA_TESTBENCH="1")
     for name in ["GOOS", "GOARCH", "CGO_ENABLED", "CC", "CXX", "CGO_CFLAGS", "CGO_LDFLAGS", "GOFLAGS"]:
         env.pop(name, None)
@@ -55,10 +64,10 @@ def main() -> None:
     def run(command: list[str] | str, cwd: Path = app, overrides: dict | None = None) -> bytes:
         print("+", json.dumps(command), flush=True)
         result = subprocess.run(command, cwd=cwd, env=dict(env, **(overrides or {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        print(result.stdout.decode(errors="replace"), end="", flush=True)
+        print(result.stdout.decode("utf-8", errors="replace"), end="", flush=True)
         commands.append(dict(command=command, cwd=str(cwd), exit_code=result.returncode,
-                             output=result.stdout.decode(errors="replace")))
-        (evidence / "commands.json").write_text(json.dumps(commands, indent=2) + "\n")
+                             output=result.stdout.decode("utf-8", errors="replace")))
+        (evidence / "commands.json").write_text(json.dumps(commands, indent=2) + "\n", encoding="utf-8")
         result.check_returncode()
         return result.stdout
 
@@ -78,7 +87,7 @@ def main() -> None:
         keys = list(home.rglob("app.key"))
         if len(stores) != 1 or stores[0].stat().st_size == 0 or len(settings) != 1 or len(keys) != 1:
             raise RuntimeError("installed package did not provision one private Native store/key/settings set")
-        if json.loads(settings[0].read_text())["mode"] != "local":
+        if json.loads(settings[0].read_text(encoding="utf-8"))["mode"] != "local":
             raise RuntimeError("installed binary lost the packaged mode default")
         report["runtime"] = "headless installed-package provisioning verified; WebView not opened"
         report["private_store"] = str(stores[0].relative_to(evidence))
@@ -86,7 +95,7 @@ def main() -> None:
     try:
         task = ("mobile:" if args.target in ["android", "ios"] else "package:") + args.target
         run(["wails3", "task", "--taskfile", "Taskfile.native.yml", task])
-        result = json.loads((staging / "artifacts.json").read_text())
+        result = json.loads((staging / "artifacts.json").read_text(encoding="utf-8"))
         for field in ["schema", "target", "arch", "mode", "destination"]:
             if result[field] != request[field]:
                 raise RuntimeError(f"result field {field} differs from the request")
@@ -205,7 +214,7 @@ def main() -> None:
                 report["runtime"] = "iOS simulator install/launch command succeeded; UI interactions not verified"
         report["build_verified"] = True
     finally:
-        (evidence / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        (evidence / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 
