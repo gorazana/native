@@ -187,7 +187,7 @@ func (b *builder) ios() (Artifact, error) {
 	for _, framework := range []string{"Foundation", "UIKit", "WebKit", "Security", "CoreFoundation", "UniformTypeIdentifiers", "LocalAuthentication", "UserNotifications", "AVFoundation", "CoreLocation", "CoreMotion", "SystemConfiguration"} {
 		args = append(args, "-framework", framework)
 	}
-	args = append(args, "-lresolv", "-o", filepath.Join(bundle, b.metadata.Name), filepath.Join(b.assets, "ios", "main.m"), "-Wl,-force_load,"+archive)
+	args = append(args, "-lresolv", "-o", filepath.Join(bundle, b.metadata.Name), filepath.Join(b.assets, "ios", "main.m"), "-Xlinker", "-force_load", "-Xlinker", archive)
 	if err := b.run(b.root, nil, "xcrun", args...); err != nil {
 		return Artifact{}, err
 	}
@@ -257,7 +257,9 @@ func (b *builder) iosIcons(bundle string) error {
 	if err := b.run(b.root, nil, "xcrun", "actool", "--compile", bundle, "--app-icon", "AppIcon", "--platform", "iphonesimulator", "--minimum-deployment-target", "15.0", "--product-type", "com.apple.product-type.application", "--target-device", "iphone", "--target-device", "ipad", "--output-partial-info-plist", partial, catalog); err != nil {
 		return err
 	}
-	return b.run(b.root, nil, "/usr/libexec/PlistBuddy", "-c", "Merge "+partial, filepath.Join(bundle, "Info.plist"))
+	// PlistBuddy parses its command string itself. A fixed relative filename
+	// avoids interpolating a staging path containing spaces into that parser.
+	return b.run(b.work, nil, "/usr/libexec/PlistBuddy", "-c", "Merge icons.plist", filepath.Join(bundle, "Info.plist"))
 }
 
 func resizePNG(source, destination string, size int, opaque bool) error {

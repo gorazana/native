@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import plistlib
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -148,8 +149,20 @@ def main() -> None:
                     raise RuntimeError("APK is corrupt or missing its requested Go shared library")
             if artifact["signing"] != "debug":
                 raise RuntimeError("Android result did not identify debug signing")
+            app_id = metadata["mobile_application_id"] or "app.gorazana.x" + hashlib.sha256(metadata["app_id"].encode()).hexdigest()[:24]
+            sdk = Path(env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT", ""))
+            aapt_candidates = list((sdk / "build-tools").glob("*/aapt"))
+            if not aapt_candidates:
+                raise RuntimeError("Android build-tools aapt is required for packaged manifest verification")
+            aapt = max(aapt_candidates, key=lambda path: tuple(int(value) for value in path.parent.name.split(".") if value.isdigit()))
+            badging = run([str(aapt), "dump", "badging", str(package)]).decode()
+            declared = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.MULTILINE)
+            major, minor, patch = map(int, metadata["version"].split("."))
+            expected_code = str(major * 1000000 + minor * 1000 + patch + 1)
+            if not declared or declared.groups() != (app_id, expected_code, metadata["version"]):
+                raise RuntimeError("packaged Android ID/version differs from Native metadata")
+            report["mobile_metadata"] = dict(application_id=app_id, version_name=metadata["version"], version_code=int(expected_code))
             if args.mobile_runtime:
-                app_id = metadata["mobile_application_id"] or "app.gorazana.x" + hashlib.sha256(metadata["app_id"].encode()).hexdigest()[:24]
                 run(["adb", "install", "-r", str(package)])
                 run(["adb", "shell", "am", "start", "-W", "-n", app_id + "/com.wails.app.MainActivity"])
                 # Settings are written during preparation, before the native
@@ -176,6 +189,10 @@ def main() -> None:
                     destination_path.chmod((entry.external_attr >> 16) & 0o777)
             bundle = extracted / (metadata["name"] + ".app")
             info = plistlib.loads((bundle / "Info.plist").read_bytes())
+            app_id = metadata["mobile_application_id"] or "app.gorazana.x" + hashlib.sha256(metadata["app_id"].encode()).hexdigest()[:24]
+            if info["CFBundleIdentifier"] != app_id or info["CFBundleShortVersionString"] != metadata["version"] or info["CFBundleVersion"] != metadata["version"]:
+                raise RuntimeError("packaged iOS bundle ID/version differs from Native metadata")
+            report["mobile_metadata"] = dict(application_id=app_id, version=metadata["version"])
             run(["codesign", "--verify", "--deep", "--strict", str(bundle)])
             if artifact.get("application_signing") != "ad-hoc" or not (bundle / info["CFBundleExecutable"]).is_file():
                 raise RuntimeError("simulator bundle lacks its executable or ad-hoc signature status")
