@@ -1,5 +1,10 @@
 name: headless
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      GOPRIVATE: github.com/gorazana/*
+      GOPRIVATE: ${{ github.event.repository.private && 'github.com/gorazana/*' || '' }}
       GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
@@ -25,6 +30,7 @@ jobs:
           path: native
           persist-credentials: false
       - name: Configure private module read access
+        if: github.event.repository.private
         run: |
           test -n "$GH_TOKEN" || { echo '::error::Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with Core read access.'; exit 1; }
           gh auth setup-git --hostname github.com
@@ -38,7 +44,7 @@ jobs:
           repository: gorazana/core
           ref: ${{ env.CORE_CANDIDATE }}
           path: core
-          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
       - name: Check out the optional identity provider for the login fixture
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -46,7 +52,7 @@ jobs:
           repository: gorazana/defender
           ref: e3d122c7c962aa72199cc23bf99081a5ac3ae621
           path: defender
-          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -95,10 +101,11 @@ jobs:
         run: python3 native/testdata/headless-login/run.py --app-dir .testbench/app --output-dir "$RUNNER_TEMP/headless-login-proof"
 
   windows:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      GOPRIVATE: github.com/gorazana/*
+      GOPRIVATE: ${{ github.event.repository.private && 'github.com/gorazana/*' || '' }}
       GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
@@ -107,6 +114,7 @@ jobs:
       GOFLAGS: '-p=2'
     steps:
       - name: Configure private Go module access
+        if: github.event.repository.private
         shell: pwsh
         run: |
           if (-not $env:GH_TOKEN) { throw 'Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with read access to the private Gorazana dependencies.' }
@@ -122,7 +130,7 @@ jobs:
           repository: gorazana/core
           ref: ${{ env.CORE_CANDIDATE }}
           path: core
-          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+          token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:

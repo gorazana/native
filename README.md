@@ -8,6 +8,25 @@ exist only in the `native`-tagged `desktop` adapter and generated entry.
 
 Native v0.1.2 declares support for the core 0.5 and 0.6 runtime lines and pins core `v0.5.0` in its Go module. This patch supports Windows short paths when packaging desktop assets and verifies client-mode storage using Windows application directories.
 
+## Public and private dependency access
+
+The public Core and Native repositories require no GitHub login, custom CI token,
+or `GOPRIVATE`. Use the ordinary Go module proxy and checksum database.
+
+Only for private forks, authenticate an account with read access and configure the
+private module paths (replace the example owner with your fork's owner):
+
+```sh
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git --hostname github.com
+export GOPRIVATE=github.com/your-private-owner/*
+```
+
+Private-fork CI requires `GORAZANA_CI_TOKEN` or `GORAZANA_READ_TOKEN`, plus checkout
+repository names and a `GOPRIVATE` pattern matching those forks. Public CI skips
+that credential preflight and authentication setup. Linux checks run on every
+push; Windows checks run on version tags and `workflow_dispatch`.
+
 ## Four configured modes
 
 | Mode | Backend | Data |
