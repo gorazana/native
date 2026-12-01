@@ -15,10 +15,10 @@ on:
 permissions:
   contents: read
 
-# Superseded verification may stop; an approved release has its own queue and
-# cannot be cancelled by a later branch push or non-release manual run.
+# Keep manual platform evidence separate from ordinary push checks. Superseded
+# runs of the same kind may stop; approved releases have their own stable queue.
 concurrency:
-  group: native-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.release_minor && 'release' || 'verify' }}
+  group: native-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.release_minor && 'release' || github.event_name }}
   cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_minor) }}
 
 env:
