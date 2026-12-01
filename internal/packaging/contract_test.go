@@ -1,0 +1,203 @@
+package packaging
+
+import (
+	"archive/zip"
+	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func linuxRequest(t *testing.T) Request {
+	t.Helper()
+	return Request{Schema: 1, Manager: "npm", Target: "linux", Arch: "amd64", Mode: "local", Format: "deb", Destination: "desktop", OutputDir: filepath.Join(t.TempDir(), "output")}
+}
+
+func TestRequestRejectsUnsupportedCapabilities(t *testing.T) {
+	request := linuxRequest(t)
+	if err := request.Validate("linux", "linux", "amd64"); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Request){
+		func(r *Request) { r.Schema = 2 }, func(r *Request) { r.Manager = "npm;echo unsafe" }, func(r *Request) { r.Target = "other" },
+		func(r *Request) { r.Arch = "386" }, func(r *Request) { r.Mode = "unknown" }, func(r *Request) { r.Format = "rpm" },
+		func(r *Request) { r.Destination = "device" }, func(r *Request) { r.OutputDir = "relative" },
+	} {
+		candidate := request
+		change(&candidate)
+		if err := candidate.Validate("linux", "linux", "amd64"); err == nil {
+			t.Fatalf("accepted unsupported request %+v", candidate)
+		}
+	}
+	if err := request.Validate("windows", "linux", "amd64"); err == nil {
+		t.Fatal("accepted a mismatched fixed task")
+	}
+	if err := request.Validate("linux", "linux", "arm64"); err == nil {
+		t.Fatal("silently selected cross-compilation")
+	}
+	request.Target, request.Format, request.Destination = "android", "apk", "debug"
+	if err := request.Validate("android", "linux", "amd64"); err != nil {
+		t.Fatal(err)
+	}
+	if err := request.Validate("android", "windows", "amd64"); err == nil {
+		t.Fatal("advertised an unsupported Android host")
+	}
+	request.Target, request.Format, request.Destination, request.Arch = "ios", "app.zip", "simulator", "arm64"
+	if err := request.Validate("ios", "darwin", "arm64"); err != nil {
+		t.Fatal(err)
+	}
+	if err := request.Validate("ios", "darwin", "amd64"); err == nil {
+		t.Fatal("accepted an unimplemented iOS architecture")
+	}
+}
+
+func TestStrictRequestJSONAndNoSideEffectsOnInvalidRequest(t *testing.T) {
+	request := linuxRequest(t)
+	data, _ := json.Marshal(request)
+	path := filepath.Join(t.TempDir(), "request.json")
+	for _, invalid := range []string{string(data) + " {}", strings.Replace(string(data), `"schema":1`, `"schema":1,"schema":1`, 1), strings.Replace(string(data), `"schema":1`, `"schema":1,"flags":"-unsafe"`, 1), strings.Repeat(" ", 65537)} {
+		if err := os.WriteFile(path, []byte(invalid), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var decoded Request
+		if err := readJSON(path, &decoded); err == nil {
+			t.Fatalf("accepted invalid request %q", invalid[:min(len(invalid), 120)])
+		}
+		t.Setenv(RequestEnvironment, path)
+		if err := Build(context.Background(), "linux", io.Discard, io.Discard); err == nil {
+			t.Fatal("invalid request started a build")
+		}
+		if _, err := os.Stat(request.OutputDir); !os.IsNotExist(err) {
+			t.Fatal("invalid request touched staging")
+		}
+	}
+}
+
+func TestOutputMustBeEmptyAndCannotEncloseSource(t *testing.T) {
+	root := t.TempDir()
+	if err := emptyOutput(root, filepath.Join(root, "app")); err == nil {
+		t.Fatal("accepted output containing application source")
+	}
+	output := filepath.Join(t.TempDir(), "fresh output with spaces")
+	if err := emptyOutput(output, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(output, "old.deb"), []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := emptyOutput(output, root); err == nil {
+		t.Fatal("accepted stale output")
+	}
+	content, err := os.ReadFile(filepath.Join(output, "old.deb"))
+	if err != nil || string(content) != "old" {
+		t.Fatal("deleted previous output")
+	}
+}
+
+func TestResultPublicationChecksFilesAndNeverOverwrites(t *testing.T) {
+	output := t.TempDir()
+	result := Result{Schema: 1, Target: "linux", Arch: "amd64", Mode: "local", Destination: "desktop", Artifacts: []Artifact{{Path: "package.deb", Format: "deb", Signing: "unsigned"}}}
+	if err := publishResult(output, result); err == nil {
+		t.Fatal("published a missing artifact")
+	}
+	if _, err := os.Stat(filepath.Join(output, "artifacts.json")); !os.IsNotExist(err) {
+		t.Fatal("failed build published a result")
+	}
+	if err := os.WriteFile(filepath.Join(output, "package.deb"), []byte("package"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishResult(output, result); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(filepath.Join(output, "artifacts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result.Mode = "client"
+	if err := publishResult(output, result); err == nil {
+		t.Fatal("overwrote a previous success marker")
+	}
+	after, _ := os.ReadFile(filepath.Join(output, "artifacts.json"))
+	if string(before) != string(after) {
+		t.Fatal("replaced an earlier result")
+	}
+	result.Artifacts[0].Path = "../escape.deb"
+	if err := publishResult(t.TempDir(), result); err == nil {
+		t.Fatal("accepted an escaping artifact")
+	}
+}
+
+func TestHostEnvironmentRemovesTargetCompilationState(t *testing.T) {
+	for name, value := range map[string]string{"GOOS": "android", "GOARCH": "arm64", "CGO_ENABLED": "1", "CC": "foreign-cc", "CGO_CFLAGS": "-target foreign", "GOFLAGS": "-tags native", "GOTOOLCHAIN": "auto"} {
+		t.Setenv(name, value)
+	}
+	values := map[string]string{}
+	for _, entry := range hostEnvironment(nil) {
+		key, value, _ := strings.Cut(entry, "=")
+		values[strings.ToUpper(key)] = value
+	}
+	for _, name := range []string{"GOOS", "GOARCH", "CGO_ENABLED", "CC", "CGO_CFLAGS", "GOFLAGS"} {
+		if _, ok := values[name]; ok {
+			t.Fatalf("host preparation inherited %s", name)
+		}
+	}
+	if values["GOTOOLCHAIN"] != "local" {
+		t.Fatal("host toolchain may drift")
+	}
+	values = map[string]string{}
+	for _, entry := range hostEnvironment(map[string]string{"GOOS": "android", "GOARCH": "amd64"}) {
+		key, value, _ := strings.Cut(entry, "=")
+		values[key] = value
+	}
+	if values["GOOS"] != "android" || values["GOARCH"] != "amd64" {
+		t.Fatal("target compilation lost its explicit environment")
+	}
+}
+
+func TestStableMobileIdentifierIsIndependentOfDesktopGrammar(t *testing.T) {
+	b := builder{metadata: Metadata{AppID: "example.test.app-abcdef123456"}}
+	first := b.mobileID()
+	if !mobileIDPattern.MatchString(first) || strings.Contains(first, "-") {
+		t.Fatal("invalid Android installation identifier")
+	}
+	if first != b.mobileID() {
+		t.Fatal("unstable mobile identifier")
+	}
+	b.metadata.AppID += "0"
+	if first == b.mobileID() {
+		t.Fatal("different applications collide")
+	}
+	b.metadata.MobileApplicationID = "com.example.app"
+	if b.mobileID() != "com.example.app" {
+		t.Fatal("explicit stable installation identifier ignored")
+	}
+}
+
+func TestSimulatorArchivePreservesBundleAndExecutableMode(t *testing.T) {
+	bundle := filepath.Join(t.TempDir(), "example.app")
+	if err := os.Mkdir(bundle, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bundle, "example"), []byte("executable"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(t.TempDir(), "example.app.zip")
+	if err := zipBundle(bundle, output); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := zip.OpenReader(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if len(reader.File) != 1 || reader.File[0].Name != "example.app/example" {
+		t.Fatal("archive lost the .app root")
+	}
+	if runtime.GOOS != "windows" && reader.File[0].Mode().Perm() != 0755 {
+		t.Fatal("archive lost executable permissions")
+	}
+}

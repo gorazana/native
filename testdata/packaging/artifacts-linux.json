@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "target": "linux",
+  "arch": "amd64",
+  "mode": "local",
+  "destination": "desktop",
+  "experimental": false,
+  "artifacts": [
+    {
+      "path": "example-linux-amd64-local.deb",
+      "format": "deb",
+      "signing": "unsigned"
+    }
+  ]
+}

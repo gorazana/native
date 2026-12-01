@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "manager": "pnpm",
+  "target": "ios",
+  "arch": "arm64",
+  "mode": "local",
+  "format": "app.zip",
+  "destination": "simulator",
+  "output_dir": "/absolute/cli-staging/mobile-output"
+}

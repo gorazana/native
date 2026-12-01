@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "app_id": "{{.AppID}}",
+  "name": "{{.AppName}}",
+  "version": "0.1.0",
+  "description": "{{.AppName}} native application",
+  "company": "Application owner",
+  "icon": "build/native/icons/application.png",
+  "mobile_application_id": ""
+}

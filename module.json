@@ -160,8 +160,29 @@
         "source": "stubs/build/native/icons/tray.svg",
         "destination": "build/native/icons/tray.svg",
         "template": false
+      },
+      {
+        "source": "stubs/build/native/package.json.stub",
+        "destination": "build/native/package.json",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/contract.json.stub",
+        "destination": "build/native/contract.json",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/android/NativeStorage.java",
+        "destination": "build/native/android/NativeStorage.java",
+        "template": false
+      },
+      {
+        "source": "stubs/build/native/icons/application.png",
+        "destination": "build/native/icons/application.png",
+        "template": false
       }
     ]
   },
-  "legacyNames": []
+  "legacyNames": [],
+  "package": "github.com/gorazana/native"
 }

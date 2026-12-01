@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "wails": "v3.0.0",
+  "go": "1.26.11",
+  "goravel": "v1.18.0",
+  "taskfile": "Taskfile.native.yml",
+  "request_env": "GORAZANA_NATIVE_BUILD_REQUEST",
+  "artifacts_file": "artifacts.json",
+  "targets": []
+}

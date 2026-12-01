@@ -43,8 +43,41 @@ pin. Without Tenancy, leave `tenant` absent.
 Embedded assets have public/ and resources/ roots, extracted into a verified
 content-addressed directory under OS app data. Mutable files stay in storage/.
 Do not bundle settings, keys, databases, uploaded files or .env files.
-Role-named SVG icons are placeholders; replace them and produce platform
-packaging icons before distribution.
+Role-named SVG icons and application.png are placeholders. Replace the PNG
+with your application icon before distribution; the packaging helper produces
+the platform icon resources from that image.
+
+## Versioned packaging handoff
+
+`build/native/contract.json` advertises verified build capabilities. A recipe
+may exist before it is advertised. Core must select only a declared target,
+host, architecture, format, destination and mode. Direct recipe invocation is
+also used for platform verification and is not itself a support declaration.
+
+The fixed tasks are `package:linux`, `package:darwin`, `package:windows`,
+`mobile:android` and `mobile:ios`. They read a schema-1 request file named by
+`GORAZANA_NATIVE_BUILD_REQUEST`; see Native's `docs/packaging-contract.md` and
+`testdata/packaging` fixtures. The helper builds the selected npm/pnpm frontend
+and `cmd/native-assets` on the host before applying target compilation settings.
+The legacy `build`, `run` and `dev` tasks above retain their existing behavior.
+
+Edit `build/native/package.json` for package name/version/company metadata.
+`mobile_application_id` may be an explicit stable lowercase reverse-domain ID;
+when empty, Native derives `app.gorazana.x<24 hex digits>` from the existing
+application identity. It never changes the desktop storage identity.
+
+Each packaged binary records only its selected nonsecret mode. On a new
+installation that mode initializes settings; an existing private settings file
+takes precedence, followed by explicit `NATIVE_MODE`/`NATIVE_REMOTE_URL`
+process overrides. Client and synced packages still need a remote URL;
+remote-db packages still need privately provisioned PostgreSQL settings.
+Packaging does not include settings files, credentials, databases or app keys.
+
+Android debug packages and iOS arm64 simulator bundles remain experimental.
+The Android Java host prepares private paths before loading the Go library;
+its bridge registration does not call JNI during Go initialization. iOS uses
+its sandbox HOME and starts through the Wails delegate after UIKit launch.
+Neither mobile recipe promises background execution or an App Store release.
 
 Headless tests and compilation do not verify a WebView. Interactive login,
 forms, uploads, cookie behavior, development startup, signing, packaging,

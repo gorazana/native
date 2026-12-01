@@ -20,5 +20,9 @@ func targetFiles() module.TargetMetadata {
 		{Source: "stubs/build/native/icons/application.svg", Destination: "build/native/icons/application.svg", Template: false},
 		{Source: "stubs/build/native/icons/installer.svg", Destination: "build/native/icons/installer.svg", Template: false},
 		{Source: "stubs/build/native/icons/tray.svg", Destination: "build/native/icons/tray.svg", Template: false},
+		{Source: "stubs/build/native/package.json.stub", Destination: "build/native/package.json", Template: true},
+		{Source: "stubs/build/native/contract.json.stub", Destination: "build/native/contract.json", Template: true},
+		{Source: "stubs/build/native/android/NativeStorage.java", Destination: "build/native/android/NativeStorage.java", Template: false},
+		{Source: "stubs/build/native/icons/application.png", Destination: "build/native/icons/application.png", Template: false},
 	}}
 }

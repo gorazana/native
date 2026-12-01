@@ -28,3 +28,28 @@ tasks:
     desc: Run headless Native tests
     cmds:
       - go test github.com/gorazana/native/...
+
+  package:linux:
+    desc: Build the requested Linux deb package into fresh CLI staging
+    cmds:
+      - go run github.com/gorazana/native/cmd/native-package linux
+
+  package:darwin:
+    desc: Build the requested macOS dmg package into fresh CLI staging
+    cmds:
+      - go run github.com/gorazana/native/cmd/native-package darwin
+
+  package:windows:
+    desc: Build the requested Windows NSIS installer into fresh CLI staging
+    cmds:
+      - go run github.com/gorazana/native/cmd/native-package windows
+
+  mobile:android:
+    desc: Build the experimental debug APK into fresh CLI staging
+    cmds:
+      - go run github.com/gorazana/native/cmd/native-package android
+
+  mobile:ios:
+    desc: Build the experimental arm64 iOS simulator app zip into fresh CLI staging
+    cmds:
+      - go run github.com/gorazana/native/cmd/native-package ios

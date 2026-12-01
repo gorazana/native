@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "manager": "npm",
+  "target": "linux",
+  "arch": "amd64",
+  "mode": "local",
+  "format": "deb",
+  "destination": "desktop",
+  "output_dir": "/absolute/cli-staging/native-output"
+}

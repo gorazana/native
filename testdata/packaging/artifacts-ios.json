@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "target": "ios",
+  "arch": "arm64",
+  "mode": "local",
+  "destination": "simulator",
+  "experimental": true,
+  "artifacts": [
+    {
+      "path": "example-ios-arm64-local.app.zip",
+      "format": "app.zip",
+      "signing": "unsigned",
+      "application_signing": "ad-hoc"
+    }
+  ]
+}
