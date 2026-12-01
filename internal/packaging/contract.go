@@ -23,6 +23,31 @@ const (
 	GoravelVersion     = "v1.18.0"
 )
 
+// Contract is the capability advertisement consumed by Core. Recipes may be
+// present without being listed until their real platform build is verified.
+type Contract struct {
+	Schema        int          `json:"schema"`
+	Wails         string       `json:"wails"`
+	Go            string       `json:"go"`
+	Goravel       string       `json:"goravel"`
+	Taskfile      string       `json:"taskfile"`
+	RequestEnv    string       `json:"request_env"`
+	ArtifactsFile string       `json:"artifacts_file"`
+	Targets       []Capability `json:"targets"`
+}
+
+type Capability struct {
+	Target        string   `json:"target"`
+	Task          string   `json:"task"`
+	Hosts         []string `json:"hosts"`
+	Architectures []string `json:"architectures"`
+	Modes         []string `json:"modes"`
+	Formats       []string `json:"formats"`
+	Destinations  []string `json:"destinations"`
+	Experimental  bool     `json:"experimental"`
+	Verification  string   `json:"verification"`
+}
+
 // Request contains decisions, never commands, flags, credentials or settings.
 type Request struct {
 	Schema      int    `json:"schema"`

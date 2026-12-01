@@ -55,6 +55,52 @@ func TestRequestRejectsUnsupportedCapabilities(t *testing.T) {
 	}
 }
 
+func TestPublishedContractAndFixturesFollowWireSchema(t *testing.T) {
+	var contract Contract
+	if err := readJSON("../../stubs/build/native/contract.json.stub", &contract); err != nil {
+		t.Fatal(err)
+	}
+	if contract.Schema != Schema || contract.Wails != WailsVersion || "go"+contract.Go != GoVersion || contract.Goravel != GoravelVersion || contract.Taskfile != "Taskfile.native.yml" || contract.RequestEnv != RequestEnvironment || contract.ArtifactsFile != "artifacts.json" {
+		t.Fatal("published contract drifted from implementation")
+	}
+	for _, capability := range contract.Targets {
+		if capability.Verification != "build" {
+			t.Fatal("capability claims an unimplemented verification level")
+		}
+		for _, host := range capability.Hosts {
+			hostOS, hostArch, ok := strings.Cut(host, "/")
+			if !ok {
+				t.Fatal("capability host must be os/arch")
+			}
+			for _, arch := range capability.Architectures {
+				for _, mode := range capability.Modes {
+					for _, format := range capability.Formats {
+						for _, destination := range capability.Destinations {
+							request := Request{Schema: 1, Manager: "npm", Target: capability.Target, Arch: arch, Mode: mode, Format: format, Destination: destination, OutputDir: t.TempDir()}
+							if err := request.Validate(capability.Target, hostOS, hostArch); err != nil {
+								t.Fatalf("advertised capability is not implemented: %v", err)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, target := range []string{"linux", "ios"} {
+		var request Request
+		var result Result
+		if err := readJSON("../../testdata/packaging/request-"+target+".json", &request); err != nil {
+			t.Fatal(err)
+		}
+		if err := readJSON("../../testdata/packaging/artifacts-"+target+".json", &result); err != nil {
+			t.Fatal(err)
+		}
+		if request.Target != result.Target || request.Arch != result.Arch || request.Mode != result.Mode || request.Destination != result.Destination || request.Schema != result.Schema {
+			t.Fatal("wire fixtures disagree")
+		}
+	}
+}
+
 func TestStrictRequestJSONAndNoSideEffectsOnInvalidRequest(t *testing.T) {
 	request := linuxRequest(t)
 	data, _ := json.Marshal(request)

@@ -81,6 +81,12 @@ func Run(ctx context.Context, prepared *native.Prepared, factory native.BackendF
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		readyOnce.Do(func() { close(ready); life.Start() })
 	})
+	if runtime.GOOS == "ios" {
+		// UIKit owns termination on iOS; the pinned Wails signal handler is a
+		// no-op there. Drain application workers when its termination event is
+		// delivered. OS force termination still cannot guarantee a callback.
+		app.Event.OnApplicationEvent(events.IOS.ApplicationWillTerminate, func(*application.ApplicationEvent) { _ = life.Stop() })
+	}
 	go func() {
 		// Quit before the Wails event loop exists is ineffective. Even an early
 		// cancellation waits for readiness, or exits if Run fails before it.
