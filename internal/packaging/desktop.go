@@ -76,10 +76,7 @@ func (b *builder) darwin() (Artifact, error) {
 		return Artifact{}, err
 	}
 	output := filepath.Join(b.work, b.filename()+".dmg")
-	if err := b.run(b.root, nil, "hdiutil", "create", "-volname", b.metadata.Name, "-srcfolder", imageRoot, "-format", "UDZO", output); err != nil {
-		return Artifact{}, err
-	}
-	if err := b.run(b.root, nil, "hdiutil", "verify", output); err != nil {
+	if err := b.createDMG(imageRoot, output); err != nil {
 		return Artifact{}, err
 	}
 	artifact, err := b.collect(output, ".dmg", "dmg", "unsigned")

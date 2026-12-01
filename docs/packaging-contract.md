@@ -256,6 +256,22 @@ needs NSIS `makensis` on PATH. macOS needs Xcode command-line tools,
 `codesign`, `hdiutil` and PlistBuddy. Mobile doctor checks must not require
 desktop GTK/WebKit.
 
+DMG creation supplies explicit filesystem capacity: twice the staged logical
+file bytes plus 32 MiB, rounded up to MiB with a 128 MiB minimum. Sparse-file
+holes count toward payload size; the `/Applications` shortcut is not followed.
+The source filesystem remains unchanged (APFS on the verified macOS host).
+The recipe reports source size, requested image capacity, and host work/temp
+disk space before creation and again on a create/verify failure. Diagnostics
+never replace the original failure or cause a success manifest to be emitted.
+
+The [initial release-candidate failure](https://github.com/gorazana/native/actions/runs/46618209865/job/142540753378)
+reported insufficient space while copying the executable into an automatically
+sized image, after the first local-mode package had succeeded. That log did
+not measure host free space, so it cannot establish whether the host disk or
+image capacity caused the failure. Explicit capacity removes that automatic
+sizing dependency; actual local and synced DMG verification remains required
+on macOS before release.
+
 Android uses SDK platform 35, an installed build-tools package containing
 `apksigner`, an installed NDK and JDK 17 or 21. Set absolute `ANDROID_HOME`
 (or `ANDROID_SDK_ROOT`) and preferably `ANDROID_NDK_HOME`. The host helper
