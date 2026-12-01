@@ -52,7 +52,7 @@ def main() -> None:
                   build_verified=False, interactive_webview_verified=False, runtime="not executed", artifacts=[])
     commands: list[dict] = []
 
-    def run(command: list[str], cwd: Path = app, overrides: dict | None = None) -> bytes:
+    def run(command: list[str] | str, cwd: Path = app, overrides: dict | None = None) -> bytes:
         print("+", json.dumps(command), flush=True)
         result = subprocess.run(command, cwd=cwd, env=dict(env, **(overrides or {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(result.stdout.decode(errors="replace"), end="", flush=True)
@@ -135,13 +135,16 @@ def main() -> None:
                 raise RuntimeError("installer is not a Windows executable")
             if args.installed_runtime:
                 installed = evidence / "installed application"
-                run([str(package), "/S", "/D=" + str(installed)])
+                # NSIS requires its final /D= path unquoted, even with spaces.
+                # Pass a raw Windows CreateProcess command line (shell=False),
+                # quoting only the executable, not Python's whole /D= token.
+                run(subprocess.list2cmdline([str(package)]) + " /S /D=" + str(installed))
                 try:
                     provision(installed / (metadata["name"] + ".exe"))
                 finally:
                     uninstaller = installed / "uninstall.exe"
                     if uninstaller.exists():
-                        run([str(uninstaller), "/S", "_?=" + str(installed)])
+                        run(subprocess.list2cmdline([str(uninstaller)]) + " /S _?=" + str(installed))
         elif args.target == "android":
             abi = {"amd64": "x86_64", "arm64": "arm64-v8a"}[args.arch]
             with zipfile.ZipFile(package) as archive:

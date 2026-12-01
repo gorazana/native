@@ -149,6 +149,24 @@ func TestOutputMustBeEmptyAndCannotEncloseSource(t *testing.T) {
 	}
 }
 
+func TestOutputRejectsSymlinkComponentsBeforeCreatingDirectories(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(root, "outside")
+	if err := os.Mkdir(outside, 0700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(outside, alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := emptyOutput(filepath.Join(alias, "new-staging"), filepath.Join(root, "app")); err == nil {
+		t.Fatal("accepted a symlink staging ancestor")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "new-staging")); !os.IsNotExist(err) {
+		t.Fatal("created staging through a rejected symlink")
+	}
+}
+
 func TestResultPublicationChecksFilesAndNeverOverwrites(t *testing.T) {
 	output := t.TempDir()
 	result := Result{Schema: 1, Target: "linux", Arch: "amd64", Mode: "local", Destination: "desktop", Artifacts: []Artifact{{Path: "package.deb", Format: "deb", Signing: "unsigned"}}}

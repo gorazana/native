@@ -311,7 +311,15 @@ func emptyOutput(name, root string) error {
 	}
 	same := resolved == name
 	if runtime.GOOS == "windows" {
-		same = strings.EqualFold(resolved, name)
+		// EvalSymlinks also expands Windows 8.3 aliases and canonical casing.
+		// Every existing component was checked above for symlink/junction
+		// reparse points; compare the resulting directory identity, not text.
+		originalInfo, originalErr := os.Lstat(name)
+		resolvedInfo, resolvedErr := os.Stat(resolved)
+		if err := errors.Join(originalErr, resolvedErr); err != nil {
+			return err
+		}
+		same = os.SameFile(originalInfo, resolvedInfo)
 	}
 	if !same {
 		return errors.New("native staging output must not contain symlinks")
