@@ -67,8 +67,8 @@ jobs:
       - name: Install the selected pnpm version
         if: inputs.manager == 'pnpm'
         run: npm install --global pnpm@10.11.0
-      - name: Install Linux desktop build dependencies
-        if: inputs.target == 'linux'
+      - name: Install Linux host build dependencies for Wails
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
