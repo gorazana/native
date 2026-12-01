@@ -6,7 +6,10 @@ hooks, decorated application handler and embedded runner lifecycle. Ordinary web
 builds remain usable: `native.Module()` declares a target, while Wails imports
 exist only in the `native`-tagged `desktop` adapter and generated entry.
 
-Native v0.1.2 declares support for the core 0.5 and 0.6 runtime lines and pins core `v0.5.0` in its Go module. This patch supports Windows short paths when packaging desktop assets and verifies client-mode storage using Windows application directories.
+Native v0.2.0 supports the core 0.5 and 0.6 runtime lines and keeps core
+`v0.5.0` as its Go module dependency. It adds a versioned packaging contract,
+desktop installers, experimental mobile packages, and an installed mode
+default. The release tools use **Go 1.26.11**.
 
 ## Public and private dependency access
 
@@ -49,7 +52,7 @@ Use the core v0.6 CLI to read the package’s compatibility range and install Na
 go install github.com/gorazana/core/cmd/gorazana@v0.6.0
 gorazana new myapp
 cd myapp
-gorazana add github.com/gorazana/native@v0.1.2
+gorazana add github.com/gorazana/native@v0.2.0
 ```
 
 After adding this package with the Core CLI (`gorazana add native`), install
@@ -75,6 +78,37 @@ Linux production compilation needs a C compiler, `pkg-config`, GTK 4 and
 WebKitGTK 6 development packages. On an available desktop, run the generated
 binary or `wails3 task --taskfile Taskfile.native.yml dev`. Development rebuilds
 the same in-process handler and production frontend without a frontend proxy.
+
+### Platform packages
+
+The [schema 1 packaging contract](docs/packaging-contract.md) defines the fixed
+tasks, structured request, capability advertisement and artifact result. Native
+owns the recipes and writes an atomic success manifest into fresh staging.
+The contract assigns manifest validation, file hashing and atomic publication
+into `dist` to Core's CLI. CLI routing requires a Core release implementing this
+handoff; the fixed task invocation is documented in the contract. Existing
+`bin` output is never a packaging input.
+
+| Platform | Release verification host and target | Package | Signing and status |
+| --- | --- | --- | --- |
+| Linux | Linux amd64 → amd64 | `.deb` | Unsigned desktop package |
+| Windows | Windows amd64 → amd64 | NSIS `.exe` | Unsigned application and installer |
+| macOS | macOS arm64 → arm64 | `.dmg` | Ad-hoc signed application; no notarization |
+| Android | Linux amd64 → arm64 | Debug `.apk` | Experimental; development signing |
+| iOS | macOS arm64 → arm64 simulator | `.app.zip` | Experimental; ad-hoc signed simulator application |
+
+The installed `build/native/contract.json` is the capability authority. Other
+host/architecture combinations are not advertised by this release. The helper
+routes frontend builds through the selected `npm` or `pnpm`, prepares assets on
+the host, and only then sets the target compiler environment. It verifies the
+exact Go, Goravel and Wails versions before compilation.
+
+All four modes use the same compiled runtime and receive the selected mode as
+an installed default. Existing private settings take precedence, followed by
+explicit process overrides. Client mode needs a remote URL; remote-db needs
+private PostgreSQL settings; synced needs a remote URL. Those settings and
+credentials are supplied separately from the package request. Packaging does
+not establish remote connectivity or production replication.
 
 ## Initialization and settings
 
@@ -186,8 +220,8 @@ persists the default pin; Native verifies it rather than selecting a tenant.
 ## In-process request boundary
 
 The adapter accepts Wails v3.0.0's exact platform asset origin: `wails://localhost`
-on Linux/macOS or `http://wails.localhost` on Windows. Android's HTTPS origin is
-represented for future experimental work. It accepts Wails' server-form requests
+on Linux/macOS or `http://wails.localhost` on Windows, with Android's HTTPS origin
+recognized for the experimental bridge. It accepts Wails' server-form requests
 (Wails strips URL scheme/host and retains Request.Host), validates the exact host
 and any Origin/Referer, and rejects forwarded-origin headers. Mount this handler
 only in Wails' in-process asset server, never on a TCP listener.
@@ -223,31 +257,40 @@ the exact desktop checks that remain.
 
 Headless tests cover configuration, stable keys, client isolation, assets,
 origin/redirect behavior and tenant-pin failures. Linux CI runs these tests and
-compiles a generated application's native binary. These gates do not establish
-WebView behavior: the owner deferred the window spike and interactive testbench.
+compiles a generated application's native binary. The manual release workflow
+also builds and inspects every package in the table above. Desktop package
+proofs provision fresh private stores from the packaged executables in both
+local and synced modes, with no `NATIVE_MODE` override; the synced proof checks
+that a non-default installed mode reaches persisted settings. These gates do
+not establish WebView behavior: the owner deferred the window spike and
+interactive testbench.
 Login/form/upload windows, custom-origin cookie handling, CSP in WebView,
 remote-client navigation, PostgreSQL in a window, screenshots, GUI start time,
 `wails3 dev` execution and mobile execution remain unverified.
 
-The icon files are explicit placeholders, not finished application branding.
-Before distributing Windows builds, produce the application/installer icon
-formats, Authenticode-sign the executable and installer, and test WebView2
-deployment. Before distributing macOS builds, create the application icon bundle,
-sign with the appropriate Developer ID/entitlements and notarize the package.
-Linux package creation and all signing credentials remain release-owner tasks.
-iOS and Android are experimental in Wails v3 and are not claimed supported by
-these headless checks.
+The recipes create the required icon formats from a placeholder PNG; final
+application branding and production signing remain release-owner work. Windows
+artifacts are unsigned. The macOS application has an ad-hoc signature, without
+Developer ID signing or notarization. Android and iOS remain experimental build
+capabilities, with no device or store-distribution claim.
+
+Wails v3.0.0's Android asset bridge does not forward ordinary HTTP request
+bodies into the embedded backend. Local, remote-db and synced login POSTs,
+forms and uploads therefore require additional transport work before runtime
+acceptance. A successful APK build does not establish those interactions.
 
 ## Minor releases
 
 Prepare the next stable `0.N.0` in the canonical package manifest and descriptor,
 and put `[release:next-minor]` in the actual commit on `main`. Run the `headless`
 workflow manually on `main` with `release_minor=true`. The default is false;
-pushes and pull requests never create tags. The next minor after `v0.1.2` is
-`v0.2.0`.
+pushes and pull requests never create tags. After `v0.2.0`, the next minor is
+`v0.3.0`.
 
-The same manual run must finish every required Linux and Windows verification
-job before the release job can run. The script checks the actual Git commit's
+The same manual run must finish the Linux and Windows verification jobs and
+all Linux, Windows, macOS, Android and iOS package proofs before the release
+job can run. Windows jobs run only on tags and manual dispatch. The script
+checks the actual Git commit's
 marker, exact current main SHA, package identity and next declared minor. It
 creates one immutable tag. Repeating the same tag/commit is a no-op; a conflicting
 tag, moved main or second minor for the same commit fails. A tag written by the

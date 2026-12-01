@@ -25,7 +25,7 @@ func (packageDescriptor) PackageManifestData() []byte { return bytes.Clone(packa
 
 func Module() module.Module {
 	definition := module.Definition{Key: "native", Catalogue: module.CatalogueMetadata{
-		Area: "platform", Kind: "target", Version: "0.1.2", Starter: ">=0.4.0", DefaultGroup: "platform",
+		Area: "platform", Kind: "target", Version: "0.2.0", Starter: ">=0.4.0", DefaultGroup: "platform",
 		Summary: "Run the same application through a configured native desktop entry point.", Vocabulary: "neutral",
 		Target: targetFiles(),
 		Env: []module.EnvironmentVariable{
