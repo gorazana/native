@@ -8,38 +8,63 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 )
 
 const dmgMiB int64 = 1 << 20
 
 func (b *builder) createDMG(source, output string) error {
+	if err := newDMGOutput(b.work, output); err != nil {
+		return err
+	}
 	logical, megabytes, err := dmgImageSize(source)
 	if err != nil {
 		return err
 	}
 	fmt.Fprintf(b.stdout, "native: DMG source logical bytes=%d requested capacity MiB=%d\n", logical, megabytes)
-	b.dmgDiskSpace()
+	b.dmgDiagnostics()
 	// Retain the source filesystem (APFS on the verified macOS host). Explicit
 	// capacity avoids hdiutil's minimal automatic source-folder estimate.
-	for _, args := range [][]string{
-		{"create", "-volname", b.metadata.Name, "-srcfolder", source, "-size", strconv.FormatInt(megabytes, 10) + "m", "-format", "UDZO", output},
-		{"verify", output},
-	} {
-		if err := b.run(b.root, nil, "hdiutil", args...); err != nil {
-			if b.ctx.Err() == nil {
-				b.dmgDiskSpace()
-			}
+	args := []string{"create", "-volname", b.metadata.Name, "-srcfolder", source, "-size", strconv.FormatInt(megabytes, 10) + "m", "-format", "UDZO", output}
+	err = retryDMGCreate(b.ctx, func(attempt int) (string, error) {
+		fmt.Fprintf(b.stdout, "native: hdiutil create attempt %d/%d\n", attempt, dmgCreateAttempts)
+		return runDMGCommand(b.command(b.root, nil, "hdiutil", args...), b.work, b.stdout)
+	}, func(attempt int, delay time.Duration) error {
+		b.dmgDiagnostics()
+		if err := b.ctx.Err(); err != nil {
 			return err
 		}
+		if err := removePartialDMG(b.work, output); err != nil {
+			return err
+		}
+		fmt.Fprintf(b.stdout, "native: retrying Resource busy DMG creation after %s (attempt %d/%d)\n", delay, attempt+1, dmgCreateAttempts)
+		return waitDMGRetry(b.ctx, delay)
+	})
+	if err != nil {
+		if b.ctx.Err() == nil {
+			b.dmgDiagnostics()
+		}
+		return err
+	}
+	// Verification is mandatory and is never part of the create retry policy.
+	if err := b.run(b.root, nil, "hdiutil", "verify", output); err != nil {
+		if b.ctx.Err() == nil {
+			b.dmgDiagnostics()
+		}
+		return err
 	}
 	return nil
 }
 
 // Diagnostics must never replace the original create/verify error. Inspect
 // both locations because hdiutil may place intermediate data in TMPDIR.
-func (b *builder) dmgDiskSpace() {
+func (b *builder) dmgDiagnostics() {
 	if err := b.run(b.work, nil, "df", "-k", b.work, os.TempDir()); err != nil {
 		fmt.Fprintf(b.stderr, "native: DMG disk-space diagnostics unavailable: %v\n", err)
+	}
+	fmt.Fprintln(b.stdout, "native: hdiutil info -plist (diagnostic)")
+	if _, err := runDMGCommand(b.command(b.work, nil, "hdiutil", "info", "-plist"), b.work, b.stdout); err != nil {
+		fmt.Fprintf(b.stderr, "native: DMG attachment diagnostics unavailable: %v\n", err)
 	}
 }
 

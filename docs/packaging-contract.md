@@ -260,9 +260,21 @@ DMG creation supplies explicit filesystem capacity: twice the staged logical
 file bytes plus 32 MiB, rounded up to MiB with a 128 MiB minimum. Sparse-file
 holes count toward payload size; the `/Applications` shortcut is not followed.
 The source filesystem remains unchanged (APFS on the verified macOS host).
-The recipe reports source size, requested image capacity, and host work/temp
-disk space before creation and again on a create/verify failure. Diagnostics
-never replace the original failure or cause a success manifest to be emitted.
+The recipe reports source size, requested image capacity, host work/temp
+disk space, and `hdiutil info -plist` attachment diagnostics before creation,
+before a busy retry, and on a create/verify failure. Diagnostics never replace
+the original failure or cause a success manifest to be emitted.
+
+Each image-create command writes stdout and stderr to its own private regular
+log file, then replays that output. This avoids waiting for output pipes that a
+`diskimages-helper` child may keep open. A failed create is retried only when
+its final nonempty output line is exactly
+`hdiutil: create failed - Resource busy`: at most five attempts with cancellable
+waits of 2, 4, 8 and 16 seconds. Only the expected regular partial image inside
+the fresh private workspace may be removed between attempts. Other errors,
+including insufficient space, stop immediately; verification is a separate
+mandatory step and is never retried. Exhausted retries and cancellation cannot
+publish a success manifest.
 
 The [initial release-candidate failure](https://github.com/gorazana/native/actions/runs/46618209865/job/142540753378)
 reported insufficient space while copying the executable into an automatically
@@ -271,6 +283,17 @@ not measure host free space, so it cannot establish whether the host disk or
 image capacity caused the failure. Explicit capacity removes that automatic
 sizing dependency; actual local and synced DMG verification remains required
 on macOS before release.
+
+A [subsequent release-candidate run](https://github.com/gorazana/native/actions/runs/46624968676/job/142564174933)
+verified the local image, then failed the synced create with `Resource busy`
+while the host still had about 38 GiB available. The
+[hosted-runner report](https://github.com/actions/runner-images/issues/7522)
+also records this transient failure with HFS+, so changing the filesystem
+alone is not an established remedy. The narrow retry policy and regular-file
+capture follow the [create-dmg implementation](https://github.com/create-dmg/create-dmg/blob/master/create-dmg).
+They leave security services and unrelated mounted images untouched. A fresh
+macOS run must still create, verify, mount and exercise both local and synced
+packages before release.
 
 Android uses SDK platform 35, an installed build-tools package containing
 `apksigner`, an installed NDK and JDK 17 or 21. Set absolute `ANDROID_HOME`
