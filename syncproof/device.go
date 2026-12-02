@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"sync"
 
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/outbox"
 )
 
@@ -50,7 +51,7 @@ func (d *Device) Get(ctx context.Context, id string) (Record, error) {
 	return readRecord(ctx, d.db, d.tenant, id)
 }
 func (d *Device) Pending(ctx context.Context) ([]outbox.Entry, error) {
-	return d.outbox.Pending(scope(ctx, d.tenant), 100)
+	return d.outbox.Pending(scope.WithTenant(ctx, scope.TenantID(d.tenant)), 100)
 }
 
 func (d *Device) pendingRecord(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
@@ -71,7 +72,7 @@ func (d *Device) Delete(ctx context.Context, id string) (Record, error) {
 func (d *Device) edit(ctx context.Context, id, text string, operation outbox.Operation) (Record, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	ctx = scope(ctx, d.tenant)
+	ctx = scope.WithTenant(ctx, scope.TenantID(d.tenant))
 	if id == "" {
 		if operation == outbox.Delete {
 			return Record{}, ErrInvalid
@@ -132,7 +133,7 @@ func (d *Device) edit(ctx context.Context, id, text string, operation outbox.Ope
 func (d *Device) Push(ctx context.Context, server *Server, credential string) ([]Result, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	ctx = scope(ctx, d.tenant)
+	ctx = scope.WithTenant(ctx, scope.TenantID(d.tenant))
 	entries, err := d.outbox.Pending(ctx, 100)
 	if err != nil {
 		return nil, err
@@ -178,7 +179,7 @@ func (d *Device) Push(ctx context.Context, server *Server, credential string) ([
 func (d *Device) Pull(ctx context.Context, server *Server, credential string) (int, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	ctx = scope(ctx, d.tenant)
+	ctx = scope.WithTenant(ctx, scope.TenantID(d.tenant))
 	var cursor int64
 	err := d.db.QueryRowContext(ctx, "SELECT sequence FROM syncproof_cursors WHERE tenant_id=?", d.tenant).Scan(&cursor)
 	if err != nil && err != sql.ErrNoRows {

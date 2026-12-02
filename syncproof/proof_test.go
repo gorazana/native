@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/outbox"
 )
 
@@ -49,8 +49,8 @@ func (a *testAccess) Allows(ctx context.Context, actor uint, permission string) 
 	if a.failure != nil {
 		return false, a.failure
 	}
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	return ok && a.grants[grant{scope.TenantID, actor, permission}], nil
+	tenant := scope.From(ctx).Tenant
+	return tenant != 0 && a.grants[grant{uint(tenant), actor, permission}], nil
 }
 
 func (a *testAccess) allow(tenant, actor uint, permission string, allowed bool) {
@@ -242,7 +242,7 @@ func TestAuthenticatedTenantOverridesClientClaimsAndContext(t *testing.T) {
 	if _, err := s.Push(t.Context(), "device-a", PushRequest{TenantID: 8, Change: change}); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("forged tenant accepted: %v", err)
 	}
-	forged := contracts.WithTenantScope(t.Context(), contracts.TenantScope{TenantID: 8, Connection: "attacker"})
+	forged := scope.WithTenant(t.Context(), 8)
 	if _, err := s.Push(forged, "device-a", PushRequest{TenantID: 7, Change: change}); err != nil {
 		t.Fatal(err)
 	}

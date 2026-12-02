@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/native/syncproof"
 )
 
@@ -29,8 +29,7 @@ func (fixtureAccess) Authenticate(_ context.Context, credential string) (syncpro
 }
 
 func (fixtureAccess) Allows(ctx context.Context, actor uint, permission string) (bool, error) {
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	if !ok || scope.TenantID != 7 || (actor != 41 && actor != 42) {
+	if scope.From(ctx).Tenant != 7 || (actor != 41 && actor != 42) {
 		return false, nil
 	}
 	switch permission {
