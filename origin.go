@@ -40,8 +40,8 @@ type OriginOptions struct {
 }
 
 // NewOriginHandler maps exactly one Wails origin to the configured application
-// host. It never creates TenantScope: the ordinary Tenancy middleware resolves
-// the mapped domain, performs availability checks and installs that scope.
+// host. The ordinary tenancy middleware resolves the mapped domain, performs
+// availability checks and installs the tenant in the request scope.
 // Mount it only in Wails' in-process asset server, never on a TCP listener:
 // Wails removes URL.Scheme/Host after validating the WebView URI and retains
 // Request.Host. Both that server-form request and a full exact URL are accepted.

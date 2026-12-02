@@ -13,6 +13,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/outbox"
 )
 
@@ -58,7 +59,7 @@ func (s *Server) authenticate(ctx context.Context, credential string, expectedTe
 	if expectedTenant != p.TenantID {
 		return nil, Principal{}, ErrForbidden
 	}
-	return scope(ctx, p.TenantID), p, nil
+	return scope.WithTenant(ctx, scope.TenantID(p.TenantID)), p, nil
 }
 
 func (s *Server) authorize(ctx context.Context, p Principal, permission string) error {

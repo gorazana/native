@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/gorazana/core/contracts"
 	_ "github.com/ncruces/go-sqlite3/driver"
 	_ "github.com/ncruces/go-sqlite3/embed"
 )
@@ -52,10 +51,6 @@ func saveRecord(ctx context.Context, tx *sql.Tx, tenant uint, r Record) error {
 		ON CONFLICT(tenant_id,id) DO UPDATE SET revision=excluded.revision,text=excluded.text,deleted=excluded.deleted
 		WHERE excluded.revision>=notes_records.revision`, tenant, r.ID, r.Revision, r.Text, r.Deleted)
 	return err
-}
-
-func scope(ctx context.Context, tenant uint) context.Context {
-	return contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: tenant, Connection: "syncproof"})
 }
 
 func recordOrNew(ctx context.Context, db reader, tenant uint, id string) (Record, error) {
