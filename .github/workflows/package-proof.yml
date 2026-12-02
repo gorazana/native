@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core
-          ref: 40ce135e46560568f2f4491090ffce6b68e148b5
+          ref: 8c610a1288d5522272a0c72e206573a5f4b46ed8
           path: core
           token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -94,7 +94,7 @@ jobs:
           test "$(uname -m)" = arm64
           xcodebuild -version
           if [ "$TARGET" = ios ]; then xcrun --sdk iphonesimulator --show-sdk-path; fi
-      - name: Build the released Core CLI and exact Wails tools
+      - name: Build the candidate Core CLI and exact Wails tools
         working-directory: core
         run: |
           go build -o ../gorazana.exe ./cmd/gorazana
