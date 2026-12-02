@@ -6,10 +6,14 @@ hooks, decorated application handler and embedded runner lifecycle. Ordinary web
 builds remain usable: `native.Module()` declares a target, while Wails imports
 exist only in the `native`-tagged `desktop` adapter and generated entry.
 
-Native v0.2.0 supports the core 0.5 and 0.6 runtime lines and keeps core
-`v0.5.0` as its Go module dependency. It adds a versioned packaging contract,
-desktop installers, experimental mobile packages, and an installed mode
-default. The release tools use **Go 1.26.11**.
+Native v0.3.0 targets the Core 0.7 runtime line through its `^0.7` package
+compatibility range. Its sync proof uses Core's canonical kernel scope. The Go
+module pins the published Core candidate
+`v0.6.3-0.20261202081911-c8146c6dbc63` at commit
+`c8146c6dbc637c1775b857b06fa5e9d661be9fa1` for standalone verification.
+The package includes a versioned packaging contract, desktop installers,
+experimental mobile packages, and an installed mode default. The release tools
+use **Go 1.26.11**.
 
 ## Public and private dependency access
 
@@ -46,13 +50,16 @@ transfer and broader production rollout remain separate work.
 
 ## Install and build
 
-Use the core v0.6 CLI to read the package’s compatibility range and install Native into a new application.
+Use the Core v0.7 CLI to read the package's compatibility range and install
+Native into a new application. These commands apply once the coordinated
+Core `v0.7.0` and Native `v0.3.0` tags have been published through their release
+gates.
 
 ```sh
-go install github.com/gorazana/core/cmd/gorazana@v0.6.0
+go install github.com/gorazana/core/cmd/gorazana@v0.7.0
 gorazana new myapp
 cd myapp
-gorazana add github.com/gorazana/native@v0.2.0
+gorazana add github.com/gorazana/native@v0.3.0
 ```
 
 After adding this package with the Core CLI (`gorazana add native`), install
@@ -286,8 +293,8 @@ acceptance. A successful APK build does not establish those interactions.
 Prepare the next stable `0.N.0` in the canonical package manifest and descriptor,
 and put `[release:next-minor]` in the actual commit on `main`. Run the `headless`
 workflow manually on `main` with `release_minor=true`. The default is false;
-pushes and pull requests never create tags. After `v0.2.0`, the next minor is
-`v0.3.0`.
+pushes and pull requests never create tags. This source declares the coordinated
+`v0.3.0` release following `v0.2.0`.
 
 The same manual run must finish the Linux and Windows verification jobs and
 all Linux, Windows, macOS, Android and iOS package proofs before the release
