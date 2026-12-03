@@ -8,11 +8,11 @@
   "core": "^0.8.0",
   "requires": [
     {
-      "capability": "security.identity",
+      "capability": "security.current_identity",
       "range": "^1"
     },
     {
-      "capability": "security.permissions",
+      "capability": "security.permission_checker",
       "range": "^1"
     }
   ],

@@ -1,13 +1,33 @@
 package syncproof
 
 import (
+	"bytes"
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 const entityManifest = `{"schema":2,"key":"notes","package":"example.test/notes","version":"0.1.0","core":"^0.8.0","title":"Notes","summary":"Synthetic notes fixture"}`
 const entityDeclaration = `{"entities":[{"key":"note","idField":"id","revisionField":"revision","conflictPolicy":"manual"}]}`
+
+func TestNotesManifestUsesCurrentIdentityContracts(t *testing.T) {
+	metadata, err := manifest.Decode(bytes.NewReader(notesManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"security.current_identity": true, "security.permission_checker": true}
+	for _, requirement := range metadata.Requires {
+		if !want[requirement.Capability] || requirement.Range != "^1" || requirement.Optional {
+			t.Fatalf("notes fixture changed its required identity capability: %+v", requirement)
+		}
+		delete(want, requirement.Capability)
+	}
+	if len(want) != 0 {
+		t.Fatalf("notes fixture omitted required identity capabilities: %v", want)
+	}
+}
 
 func TestLoadEntityReadsNativeDeclarationAndStrictModuleManifest(t *testing.T) {
 	for _, policy := range []string{"manual", "server_wins", "last_write_wins"} {
