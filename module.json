@@ -1,83 +1,31 @@
 {
-  "schema": 1,
+  "schema": 2,
   "key": "native",
-  "kind": "target",
-  "area": "platform",
-  "version": "0.3.0",
-  "core": "^0.7",
+  "package": "github.com/gorazana/native",
+  "version": "0.4.0",
+  "core": "^0.8.0",
   "title": "Native application",
   "summary": "Run the same application through a configured native desktop entry point.",
-  "defaultGroup": "platform",
-  "starter": ">=0.4.0",
-  "requires": {
-    "modules": [],
-    "bindings": []
-  },
-  "enhances": {
-    "modules": [],
-    "bindings": []
-  },
-  "conflicts": [],
-  "provides": {
-    "bindings": [],
-    "corePorts": []
-  },
-  "runtimeRequires": [],
-  "configRoot": "native",
+  "kind": "target",
   "env": [
     {
       "name": "NATIVE_SETTINGS",
-      "required": false,
       "secret": false
     },
     {
       "name": "NATIVE_MODE",
       "default": "local",
-      "required": false,
       "secret": false
     },
     {
       "name": "NATIVE_REMOTE_URL",
-      "required": false,
       "secret": false
     }
   ],
-  "settings": [],
-  "permissions": [],
-  "tables": {
-    "landlord": [],
-    "tenant": []
-  },
-  "migrations": {
-    "landlord": [],
-    "tenant": []
-  },
-  "seeders": {
-    "required": [],
-    "demo": []
-  },
-  "routes": {
-    "web": [],
-    "api": [],
-    "admin": []
-  },
-  "launcher": [],
-  "icons": [],
-  "catalogue": "native",
-  "registries": {
-    "jobTypes": [],
-    "auditTypes": [],
-    "features": [],
-    "scheduledTasks": [],
-    "sequences": []
-  },
-  "licences": [],
-  "vocabulary": "neutral",
-  "data": {
-    "retainable": false
-  },
   "ui": {
-    "react": []
+    "special": {
+      "react": []
+    }
   },
   "target": {
     "files": [
@@ -181,8 +129,42 @@
         "destination": "build/native/icons/application.png",
         "template": false
       }
+    ],
+    "modes": [
+      {
+        "name": "local",
+        "capabilities": [
+          "store.local",
+          "app.embedded",
+          "background",
+          "device"
+        ]
+      },
+      {
+        "name": "client",
+        "capabilities": [
+          "device"
+        ]
+      },
+      {
+        "name": "remote-db",
+        "capabilities": [
+          "store.remote",
+          "app.embedded",
+          "background",
+          "device"
+        ]
+      },
+      {
+        "name": "synced",
+        "capabilities": [
+          "store.local",
+          "app.embedded",
+          "background",
+          "sync",
+          "device"
+        ]
+      }
     ]
-  },
-  "legacyNames": [],
-  "package": "github.com/gorazana/native"
+  }
 }

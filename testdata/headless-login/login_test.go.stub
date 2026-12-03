@@ -44,7 +44,7 @@ func TestRealDefenderThroughNativeHandlerWithoutTCP(t *testing.T) {
 		}
 	}
 	p := nativeinit.Prepared
-	if p == nil || p.Settings.Mode != target.Local {
+	if p == nil || p.Settings.Mode != "local" {
 		t.Fatal("native preparation did not precede host config")
 	}
 	cfg := facades.Config()
@@ -73,9 +73,13 @@ func TestRealDefenderThroughNativeHandlerWithoutTCP(t *testing.T) {
 	if backend == nil {
 		t.Fatal("local native mode returned no backend")
 	}
+	registry, err := module.Of(backend.Application)
+	if err != nil {
+		t.Fatal(err)
+	}
 	installed := []string{}
-	for _, descriptor := range module.Current().ModuleList() {
-		installed = append(installed, descriptor.Key)
+	for _, descriptor := range registry.Modules() {
+		installed = append(installed, descriptor.Manifest().Key)
 	}
 	if !slices.Contains(installed, "access") || !slices.Contains(installed, "native") || slices.Contains(installed, "tenancy") {
 		t.Fatalf("proof requires Defender and Native without Tenancy, got %v", installed)

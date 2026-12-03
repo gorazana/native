@@ -80,7 +80,7 @@ func TestPackagedModeOnlyAppliesToFirstInstallation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if upgraded.Settings.Mode != target.Local {
+	if upgraded.Settings.Mode != "local" {
 		t.Fatal("package upgrade replaced the installation's selected mode")
 	}
 	after, err := os.ReadFile(filepath.Join(installed.Paths.Config, "settings.json"))
@@ -91,7 +91,7 @@ func TestPackagedModeOnlyAppliesToFirstInstallation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fresh.Settings.Mode != target.Client {
+	if fresh.Settings.Mode != "client" {
 		t.Fatal("new installation ignored the packaged mode")
 	}
 	if _, err := os.Stat(filepath.Join(fresh.Paths.Config, "app.key")); !os.IsNotExist(err) {
@@ -99,7 +99,7 @@ func TestPackagedModeOnlyAppliesToFirstInstallation(t *testing.T) {
 	}
 	t.Setenv("NATIVE_MODE", "local")
 	overridden, err := Prepare("fresh")
-	if err != nil || overridden.Settings.Mode != target.Local {
+	if err != nil || overridden.Settings.Mode != "local" {
 		t.Fatal("explicit process mode lost precedence")
 	}
 }
@@ -162,7 +162,7 @@ func TestClientHasOnlySettingsAndCacheAndNeverCallsBackend(t *testing.T) {
 func TestRemoteDBUsesConfiguredPostgreSQLAndLocalStorage(t *testing.T) {
 	isolateSettings(t)
 	s := DefaultSettings("remote-app")
-	s.Mode = target.RemoteDB
+	s.Mode = "remote-db"
 	s.Database.Host, s.Database.Database, s.Database.Username = "database.example.test", "app", "app"
 	s.Database.Password = "synthetic-test-value"
 	file := filepath.Join(t.TempDir(), "settings.json")

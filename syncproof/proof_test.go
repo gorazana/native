@@ -3,7 +3,6 @@ package syncproof
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"sync"
@@ -61,7 +60,7 @@ func (a *testAccess) allow(tenant, actor uint, permission string, allowed bool) 
 
 func entityFor(t *testing.T, policy string) Entity {
 	t.Helper()
-	entity, err := LoadEntity(bytes.NewReader(bytes.ReplaceAll(notesManifest, []byte(`"manual"`), []byte(`"`+policy+`"`))), "note")
+	entity, err := LoadEntity(bytes.NewReader(notesManifest), bytes.NewReader(bytes.ReplaceAll(notesSync, []byte(`"manual"`), []byte(`"`+policy+`"`))), "note")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,17 +395,8 @@ func TestDeletionTravelsAsARevisionedTombstone(t *testing.T) {
 	}
 }
 
-func TestManifestOptOutAndUndeclaredEntitiesFailClosed(t *testing.T) {
-	var manifest map[string]any
-	if err := json.Unmarshal(notesManifest, &manifest); err != nil {
-		t.Fatal(err)
-	}
-	delete(manifest, "sync")
-	raw, err := json.Marshal(manifest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := LoadEntity(bytes.NewReader(raw), "note"); !errors.Is(err, ErrNotOptedIn) {
+func TestSyncOptOutAndUndeclaredEntitiesFailClosed(t *testing.T) {
+	if _, err := LoadEntity(bytes.NewReader(notesManifest), nil, "note"); !errors.Is(err, ErrNotOptedIn) {
 		t.Fatalf("missing opt-in accepted: %v", err)
 	}
 	s := openServer(t, filepath.Join(t.TempDir(), "server.sqlite"), newAccess(), entityFor(t, "manual"))

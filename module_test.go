@@ -2,7 +2,6 @@ package native
 
 import (
 	"bytes"
-	"encoding/json"
 	"go/parser"
 	"go/token"
 	"os"
@@ -12,15 +11,15 @@ import (
 	"testing"
 	"text/template"
 
-	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"github.com/gorazana/core/target"
 )
 
 func TestDescriptorDeclaresTargetWithoutPreparingOrSelectingIt(t *testing.T) {
 	root := isolateSettings(t)
 	first, second := Module(), Module()
-	if first.Name() != "native" || second.Name() != "native" || len(first.Providers()) != 0 {
+	if first.Manifest().Key != "native" || second.Manifest().Key != "native" || len(first.Providers()) != 0 {
 		t.Fatal("descriptor is not passive")
 	}
 	if !(target.Options{}).IsWeb() {
@@ -32,8 +31,12 @@ func TestDescriptorDeclaresTargetWithoutPreparingOrSelectingIt(t *testing.T) {
 	if entries, _ := os.ReadDir(root); len(entries) != 0 {
 		t.Fatal("descriptor wrote process state")
 	}
-	available, ok := target.Lookup("native")
-	if !ok || len(available.Modes) != 4 {
+	registry := module.NewRegistry(first)
+	if err := registry.Err(); err != nil {
+		t.Fatal(err)
+	}
+	available, ok := registry.Module("native")
+	if !ok || available.Manifest().Target == nil || len(available.Manifest().Target.Modes) != 4 {
 		t.Fatal("native target not available")
 	}
 }
@@ -43,19 +46,15 @@ func TestManifestAndTemplatesAgreeAndCompileAsGoSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var manifest catalogue.Manifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
+	metadata, err := manifest.Decode(bytes.NewReader(data))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := manifest.Validate(); err != nil {
-		t.Fatal(err)
-	}
-	metadata := Module().(module.MetadataProvider).Metadata()
-	if metadata.Kind != "target" || metadata.Version != manifest.Version || !reflect.DeepEqual(metadata.Target, manifest.Target) {
+	if metadata.Kind != "target" || !reflect.DeepEqual(Module().Manifest(), metadata) {
 		t.Fatal("manifest and descriptor target files drifted")
 	}
 	values := map[string]string{"AppModule": "example.test/team/example", "AppName": "example", "AppID": "example.test.team.example"}
-	for _, file := range manifest.Target.Files {
+	for _, file := range metadata.Target.Files {
 		source, err := os.ReadFile(file.Source)
 		if err != nil {
 			t.Fatal(err)
