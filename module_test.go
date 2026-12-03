@@ -2,6 +2,7 @@ package native
 
 import (
 	"bytes"
+	"fmt"
 	"go/parser"
 	"go/token"
 	"os"
@@ -31,7 +32,8 @@ func TestDescriptorDeclaresTargetWithoutPreparingOrSelectingIt(t *testing.T) {
 	if entries, _ := os.ReadDir(root); len(entries) != 0 {
 		t.Fatal("descriptor wrote process state")
 	}
-	registry := module.NewRegistry(first)
+	core := module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":%q,"version":%q,"core":%q,"title":"core.title","summary":"core.summary"}`, manifest.CorePackage, module.CoreVersion, "^"+module.CoreVersion)))
+	registry := module.NewRegistry(core, first)
 	if err := registry.Err(); err != nil {
 		t.Fatal(err)
 	}
