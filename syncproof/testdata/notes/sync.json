@@ -1,0 +1,10 @@
+{
+  "entities": [
+    {
+      "key": "note",
+      "idField": "id",
+      "revisionField": "revision",
+      "conflictPolicy": "manual"
+    }
+  ]
+}

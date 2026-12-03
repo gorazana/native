@@ -40,3 +40,27 @@ func TestPackReplacesGeneratedTreesAndExcludesMutableData(t *testing.T) {
 		t.Fatal("accepted overlapping input/output")
 	}
 }
+
+func TestPackageSourcesRejectInvalidAndDuplicateInputs(t *testing.T) {
+	for _, value := range []string{"notes", "=modules/notes", "a=modules/a", "Notes=modules/notes", "notes=", "notes= ", "notes=.", "notes=modules/../notes", "notes=modules/notes\x00"} {
+		t.Run(value, func(t *testing.T) {
+			sources := packageSources{}
+			if err := sources.Set(value); err == nil || len(sources) != 0 {
+				t.Fatalf("invalid source changed input: %q, %v, %v", value, sources, err)
+			}
+		})
+	}
+	sources := packageSources{}
+	if err := sources.Set("notes=modules/notes"); err != nil {
+		t.Fatal(err)
+	}
+	if sources["notes"] != filepath.Join("modules", "notes") {
+		t.Fatal(sources)
+	}
+	if err := sources.Set("notes=modules/other"); err == nil {
+		t.Fatal("duplicate source owner was accepted")
+	}
+	if sources["notes"] != filepath.Join("modules", "notes") {
+		t.Fatal("duplicate input replaced the original source")
+	}
+}

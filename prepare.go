@@ -74,10 +74,10 @@ func Prepare(appID string, options ...PrepareOption) (*Prepared, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	} else {
-		s.Mode = target.Mode(packagedMode)
+		s.Mode = packagedMode
 	}
 	if mode := os.Getenv("NATIVE_MODE"); mode != "" {
-		s.Mode = target.Mode(mode)
+		s.Mode = mode
 	}
 	if remote := os.Getenv("NATIVE_REMOTE_URL"); remote != "" {
 		s.RemoteURL = remote
@@ -91,7 +91,7 @@ func Prepare(appID string, options ...PrepareOption) (*Prepared, error) {
 			return nil, err
 		}
 	}
-	if s.Mode == target.RemoteDB {
+	if s.Mode == "remote-db" {
 		// Session IDs must never cross account databases when the configured
 		// mode or PostgreSQL endpoint changes. Credentials are excluded from
 		// the path identity; normal password rotation preserves the same store.
@@ -101,7 +101,7 @@ func Prepare(appID string, options ...PrepareOption) (*Prepared, error) {
 		paths.Storage = filepath.Join(paths.Data, "remote-db", hex.EncodeToString(digest[:]), "storage")
 	}
 	p := &Prepared{Settings: s, Paths: paths}
-	if s.Mode == target.Client {
+	if s.Mode == "client" {
 		p.key, err = randomKey()
 	} else {
 		for _, dir := range []string{paths.Data, paths.Storage, filepath.Join(paths.Storage, "framework", "sessions"), filepath.Join(paths.Storage, "logs")} {
@@ -125,11 +125,11 @@ func Prepare(appID string, options ...PrepareOption) (*Prepared, error) {
 
 func (p *Prepared) prepareEnvironment() error {
 	env := map[string]string{"APP_KEY": p.key, "APP_ENV": "production"}
-	if p.Settings.Mode != target.Client {
+	if p.Settings.Mode != "client" {
 		if p.Settings.Tenant == nil {
 			env["APP_URL"] = p.Settings.BackendOrigin
 		}
-		if p.Settings.Mode == target.RemoteDB {
+		if p.Settings.Mode == "remote-db" {
 			db := p.Settings.Database
 			env["DB_CONNECTION"], env["DB_HOST"], env["DB_PORT"] = "postgres", db.Host, strconv.Itoa(db.Port)
 			env["DB_DATABASE"], env["DB_USERNAME"], env["DB_PASSWORD"], env["DB_SSLMODE"], env["DB_SCHEMA"] = db.Database, db.Username, db.Password, db.SSLMode, db.Schema
@@ -154,7 +154,7 @@ func (p *Prepared) TargetOptions() target.Options {
 
 // Configure applies the prepared process settings before providers open stores.
 func (p *Prepared) Configure(c config.Config) error {
-	if p == nil || p.Settings.Mode == target.Client {
+	if p == nil || p.Settings.Mode == "client" {
 		return errors.New("native client mode must not configure a backend")
 	}
 	if err := p.Settings.Validate(); err != nil {
@@ -167,7 +167,7 @@ func (p *Prepared) Configure(c config.Config) error {
 		c.Add("http.url", p.Settings.BackendOrigin)
 	}
 	c.Add("session.files", filepath.Join(p.Paths.Storage, "framework", "sessions"))
-	if p.Settings.Mode == target.RemoteDB {
+	if p.Settings.Mode == "remote-db" {
 		db := p.Settings.Database
 		c.Add("database.default", "postgres")
 		for key, value := range map[string]any{"host": db.Host, "port": db.Port, "database": db.Database, "username": db.Username, "password": db.Password, "sslmode": db.SSLMode, "schema": db.Schema} {

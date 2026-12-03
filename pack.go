@@ -12,9 +12,10 @@ import (
 
 // PackAssets prepares public/ and resources/ for embedding. Active descriptors
 // determine module icon ownership; the Core collector validates and consolidates
-// the complete catalogue before any generated tree is changed.
-func PackAssets(public, resources, output, appRoot string, activeModules []string) error {
-	icons, err := corehttp.BrandIconFiles(appRoot, activeModules)
+// the complete catalogue before any generated tree is changed. Recognized linked
+// package roots must be supplied explicitly in sourceDirectories.
+func PackAssets(public, resources, output, appRoot string, activeModules []string, sourceDirectories map[string]string) error {
+	icons, err := corehttp.BrandIconFiles(appRoot, activeModules, sourceDirectories)
 	if err != nil {
 		return err
 	}

@@ -9,8 +9,8 @@ import (
 	"errors"
 	"io"
 
-	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module/manifest"
 	"github.com/gorazana/core/outbox"
 )
 
@@ -24,23 +24,30 @@ var (
 	ErrPending         = errors.New("record has a pending local change")
 )
 
-// Entity can only be obtained from the validated module manifest. This proof
-// understands the notes/note adapter and its id/revision fields only.
+// Entity requires a validated module manifest and native-owned sync declaration.
+// This proof understands the notes/note adapter and its id/revision fields only.
 type Entity struct{ module, key, policy string }
 
-func LoadEntity(reader io.Reader, key string) (Entity, error) {
-	manifest, err := catalogue.DecodeManifest(reader)
+func LoadEntity(moduleReader, syncReader io.Reader, key string) (Entity, error) {
+	metadata, err := manifest.Decode(moduleReader)
 	if err != nil {
 		return Entity{}, err
 	}
-	for _, item := range manifest.Sync.Entities {
+	if syncReader == nil {
+		return Entity{}, ErrNotOptedIn
+	}
+	entities, err := readSyncDeclaration(syncReader)
+	if err != nil {
+		return Entity{}, err
+	}
+	for _, item := range entities {
 		if item.Key != key {
 			continue
 		}
-		if manifest.Key != "notes" || key != "note" || item.IDField != "id" || item.RevisionField != "revision" {
+		if metadata.Key != "notes" || key != "note" || item.IDField != "id" || item.RevisionField != "revision" {
 			return Entity{}, ErrNotOptedIn
 		}
-		return Entity{module: manifest.Key, key: item.Key, policy: item.ConflictPolicy}, nil
+		return Entity{module: metadata.Key, key: item.Key, policy: item.ConflictPolicy}, nil
 	}
 	return Entity{}, ErrNotOptedIn
 }
@@ -52,8 +59,13 @@ func (e Entity) valid() bool {
 //go:embed testdata/notes/module.json
 var notesManifest []byte
 
+//go:embed testdata/notes/sync.json
+var notesSync []byte
+
 // NotesEntity reads the real, explicitly opted-in synthetic module fixture.
-func NotesEntity() (Entity, error) { return LoadEntity(bytes.NewReader(notesManifest), "note") }
+func NotesEntity() (Entity, error) {
+	return LoadEntity(bytes.NewReader(notesManifest), bytes.NewReader(notesSync), "note")
+}
 
 // Principal comes from server-owned authentication and active tenant membership,
 // never from an entity payload or a client-provided context value.
