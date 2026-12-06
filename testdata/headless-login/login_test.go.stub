@@ -63,8 +63,12 @@ func TestRealDefenderThroughNativeHandlerWithoutTCP(t *testing.T) {
 	t.Setenv("AUTH_SEED_NAME", "Native Proof Operator")
 	worker := &proofWorker{started: make(chan struct{}), stop: make(chan struct{}), drained: make(chan struct{})}
 	backend, err := native.OpenBackend(p, func(options target.Options) foundation.Application {
-		return bootstrap.SetupFor(options).WithProviders(func() []foundation.ServiceProvider {
-			return append(bootstrap.Providers(), &proofProvider{worker: worker})
+		return bootstrap.SetupFor(options).WithRunners(func() []foundation.Runner {
+			runners, err := target.JobRunners(facades.App())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return append(runners, worker)
 		}).Create()
 	})
 	if err != nil {
@@ -261,14 +265,6 @@ func (c *proofClient) send(t *testing.T, method, path string, input any, want in
 		t.Fatalf("%s %s status=%d want=%d body=%.1000s", method, path, w.Code, want, w.Body.String())
 	}
 	return w
-}
-
-type proofProvider struct{ worker *proofWorker }
-
-func (*proofProvider) Register(foundation.Application) {}
-func (*proofProvider) Boot(foundation.Application)     {}
-func (p *proofProvider) Runners(foundation.Application) []foundation.Runner {
-	return []foundation.Runner{p.worker}
 }
 
 type proofWorker struct {
