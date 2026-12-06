@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_minor) }}
 
 env:
-  CORE_CANDIDATE: 5a81469f6c5df92ae80b14c9a0dd50acb247d554
+  CORE_CANDIDATE: eeb6cbaa2ea74a4bd8d4e55b6ab10d4218cf9bde
 
 jobs:
   verify:
@@ -54,7 +54,7 @@ jobs:
         with:
           go-version: '1.26.11'
           cache-dependency-path: native/go.sum
-      - name: Check out the released Core v0.8.0 CLI
+      - name: Check out the Core v0.9.0 candidate CLI
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core
@@ -140,7 +140,7 @@ jobs:
         with:
           path: native
           persist-credentials: false
-      - name: Check out the released Core v0.8.0 CLI
+      - name: Check out the Core v0.9.0 candidate CLI
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core

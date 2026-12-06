@@ -23,7 +23,7 @@ func TestFixtureAccessUsesKernelScope(t *testing.T) {
 		{"unknown permission", scope.WithTenant(t.Context(), 7), 41, "notes.admin", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			allowed, err := (fixtureAccess{}).Allows(tt.ctx, tt.actor, tt.permission)
+			allowed, err := (fixtureAccess{}).Allows(scope.WithActor(tt.ctx, scope.Actor{ID: scope.ActorID(tt.actor), Kind: scope.User}), tt.permission)
 			if err != nil || allowed != tt.allowed {
 				t.Fatalf("Allows = %v, %v; want %v, nil", allowed, err, tt.allowed)
 			}

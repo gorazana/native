@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/kernel/scope"
+	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/outbox"
 )
 
@@ -42,14 +43,31 @@ func (a *testAccess) Authenticate(_ context.Context, credential string) (Princip
 	return Principal{}, ErrUnauthenticated
 }
 
-func (a *testAccess) Allows(ctx context.Context, actor uint, permission string) (bool, error) {
+func (a *testAccess) Allows(ctx context.Context, permission string, _ ...subject.Ref) (bool, error) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	if a.failure != nil {
 		return false, a.failure
 	}
-	tenant := scope.From(ctx).Tenant
-	return tenant != 0 && a.grants[grant{uint(tenant), actor, permission}], nil
+	current := scope.From(ctx)
+	return current.Tenant != 0 && current.Actor.ID != 0 && a.grants[grant{uint(current.Tenant), uint(current.Actor.ID), permission}], nil
+}
+
+func (a *testAccess) AllowsEach(ctx context.Context, permissions []string) (map[string]bool, error) {
+	allowed := make(map[string]bool, len(permissions))
+	for _, permission := range permissions {
+		ok, err := a.Allows(ctx, permission)
+		if err != nil {
+			return nil, err
+		}
+		allowed[permission] = ok
+	}
+	return allowed, nil
+}
+
+func (a *testAccess) Where(ctx context.Context, permission string) ([]string, bool, error) {
+	all, err := a.Allows(ctx, permission)
+	return nil, all, err
 }
 
 func (a *testAccess) allow(tenant, actor uint, permission string, allowed bool) {

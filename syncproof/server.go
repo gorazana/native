@@ -59,11 +59,14 @@ func (s *Server) authenticate(ctx context.Context, credential string, expectedTe
 	if expectedTenant != p.TenantID {
 		return nil, Principal{}, ErrForbidden
 	}
-	return scope.WithTenant(ctx, scope.TenantID(p.TenantID)), p, nil
+	ctx = scope.WithTenant(ctx, scope.TenantID(p.TenantID))
+	return scope.WithActor(ctx, scope.Actor{ID: scope.ActorID(p.ActorID), Kind: scope.User}), p, nil
 }
 
-func (s *Server) authorize(ctx context.Context, p Principal, permission string) error {
-	allowed, err := s.access.Allows(ctx, p.ActorID, permission)
+// authorize asks security.Permissions about the tenant and actor that
+// authenticate placed in the trusted kernel scope.
+func (s *Server) authorize(ctx context.Context, permission string) error {
+	allowed, err := s.access.Allows(ctx, permission)
 	if err != nil {
 		return err
 	}
@@ -134,12 +137,12 @@ func (s *Server) Push(ctx context.Context, credential string, request PushReques
 	if change.Operation == outbox.Delete {
 		permission = "notes.delete"
 	}
-	if err := s.authorize(ctx, p, permission); err != nil {
+	if err := s.authorize(ctx, permission); err != nil {
 		return Result{}, err
 	}
 	// Every result contains an authoritative snapshot, including conflicts
 	// and old receipts. Write permission alone must not disclose that data.
-	if err := s.authorize(ctx, p, "notes.read"); err != nil {
+	if err := s.authorize(ctx, "notes.read"); err != nil {
 		return Result{}, err
 	}
 	hash, err := fingerprint(change)
@@ -217,7 +220,7 @@ func (s *Server) Pull(ctx context.Context, credential string, request PullReques
 	if request.After < 0 {
 		return Page{}, ErrInvalid
 	}
-	if err := s.authorize(ctx, p, "notes.read"); err != nil {
+	if err := s.authorize(ctx, "notes.read"); err != nil {
 		return Page{}, err
 	}
 	rows, err := s.db.QueryContext(ctx, "SELECT sequence,record_id,revision,text,deleted FROM syncproof_changes WHERE tenant_id=? AND sequence>? ORDER BY sequence LIMIT 100", p.TenantID, request.After)
@@ -239,7 +242,7 @@ func (s *Server) Pull(ctx context.Context, credential string, request PullReques
 		return Page{}, err
 	}
 	for range page.Records {
-		if err := s.authorize(ctx, p, "notes.read"); err != nil {
+		if err := s.authorize(ctx, "notes.read"); err != nil {
 			return Page{}, err
 		}
 	}

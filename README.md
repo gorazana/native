@@ -6,8 +6,8 @@ hooks, decorated application handler and embedded runner lifecycle. Ordinary web
 builds remain usable: `native.Module()` declares a target, while Wails imports
 exist only in the `native`-tagged `desktop` adapter and generated entry.
 
-This branch prepares Native v0.4.0 for the Core 0.8 runtime line through its
-`^0.8.0` package compatibility range. Its schema-2 manifest declares the target
+This branch prepares Native v0.5.0 for the Core 0.9 runtime line through its
+`^0.9.0` package compatibility range. Its schema-2 manifest declares the target
 files and four modes; `Module()` supplies that static descriptor without package
 initialization. The sync proof reads Core's strict module manifest and its own
 adjacent `sync.json` entity declaration. Until the coordinated Core dependency
@@ -52,16 +52,16 @@ transfer and broader production rollout remain separate work.
 
 ## Install and build
 
-Use the Core v0.8 CLI to read the package's compatibility range and install
+Use the Core v0.9 CLI to read the package's compatibility range and install
 Native into a new application. These commands apply once the coordinated
-Core `v0.8.0` and Native `v0.4.0` tags have been published through their release
+Core `v0.9.0` and Native `v0.5.0` tags have been published through their release
 gates.
 
 ```sh
-go install github.com/gorazana/core/cmd/gorazana@v0.8.0
+go install github.com/gorazana/core/cmd/gorazana@v0.9.0
 gorazana new myapp
 cd myapp
-gorazana add github.com/gorazana/native@v0.4.0
+gorazana add github.com/gorazana/native@v0.5.0
 ```
 
 After adding this package with the Core CLI (`gorazana add native`), install
@@ -296,7 +296,7 @@ Prepare the next stable `0.N.0` in the canonical package manifest,
 and put `[release:next-minor]` in the actual commit on `main`. Run the `headless`
 workflow manually on `main` with `release_minor=true`. The default is false;
 pushes and pull requests never create tags. This source declares the coordinated
-`v0.4.0` release following `v0.3.0`.
+`v0.5.0` release following `v0.4.0`.
 
 The same manual run must finish the Linux and Windows verification jobs and
 all Linux, Windows, macOS, Android and iOS package proofs before the release

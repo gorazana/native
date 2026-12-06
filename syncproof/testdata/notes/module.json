@@ -5,14 +5,14 @@
   "title": "Offline notes proof",
   "summary": "Synthetic headless module fixture for one opt-in sync entity.",
   "package": "example.test/notes",
-  "core": "^0.8.0",
+  "core": "^0.9.0",
   "requires": [
     {
-      "capability": "security.current_identity",
+      "capability": "security.identity",
       "range": "^1"
     },
     {
-      "capability": "security.permission_checker",
+      "capability": "security.permissions",
       "range": "^1"
     }
   ],

@@ -36,7 +36,7 @@ prints JSON proving that:
 
 The command's credentials and grants are explicitly synthetic and are confined
 to the in-process executable. The reusable server requires a caller-supplied
-trusted authenticator and Core `PermissionChecker`; it provides no default
+trusted authenticator and Core `security.Permissions`; it provides no default
 authentication or permissions.
 
 The tests additionally cover all three declared conflict policies, denied and
