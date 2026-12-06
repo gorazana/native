@@ -1,33 +1,29 @@
 {
-  "schema": 1,
+  "schema": 2,
   "key": "notes",
-  "area": "productivity",
   "version": "0.1.0",
   "title": "Offline notes proof",
   "summary": "Synthetic headless module fixture for one opt-in sync entity.",
-  "defaultGroup": "productivity",
-  "starter": ">=0.4.0",
-  "requires": {"modules": [], "bindings": ["security.current_identity", "security.permission_checker"]},
-  "enhances": {"modules": [], "bindings": []},
-  "conflicts": [],
-  "provides": {"bindings": [], "corePorts": []},
-  "runtimeRequires": [],
-  "configRoot": "notes",
-  "env": [],
-  "settings": [],
-  "permissions": ["notes.read", "notes.write", "notes.delete"],
-  "tables": {"landlord": [], "tenant": ["notes_records"]},
-  "migrations": {"landlord": [], "tenant": []},
-  "seeders": {"required": [], "demo": []},
-  "routes": {"web": [], "api": [], "admin": []},
-  "launcher": [],
-  "icons": [],
-  "catalogue": "notes",
-  "registries": {"jobTypes": [], "auditTypes": [], "features": [], "scheduledTasks": [], "sequences": []},
-  "licences": [],
-  "legacyNames": [],
-  "vocabulary": "neutral",
-  "data": {"retainable": true},
-  "ui": {"react": []},
-  "sync": {"entities": [{"key": "note", "idField": "id", "revisionField": "revision", "conflictPolicy": "manual"}]}
+  "package": "example.test/notes",
+  "core": "^0.8.0",
+  "requires": [
+    {
+      "capability": "security.current_identity",
+      "range": "^1"
+    },
+    {
+      "capability": "security.permission_checker",
+      "range": "^1"
+    }
+  ],
+  "storage": {
+    "scoped": [
+      "notes_records"
+    ]
+  },
+  "ui": {
+    "special": {
+      "react": []
+    }
+  }
 }

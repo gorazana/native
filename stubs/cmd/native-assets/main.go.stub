@@ -5,12 +5,13 @@ package main
 import (
  "log"
  "{{.AppModule}}/bootstrap"
+ "github.com/goravel/framework/support/path"
  "github.com/gorazana/native"
 )
 
 func main() {
  modules:=bootstrap.Modules()
  active:=make([]string,0,len(modules))
- for _, descriptor:=range modules {active=append(active,descriptor.Name())}
- if err:=native.PackAssets("public","core/resources","internal/nativeassets/data",".",active);err!=nil {log.Fatal(err)}
+ for _, descriptor:=range modules {active=append(active,descriptor.Manifest().Key)}
+ if err:=native.PackAssets("public","core/resources","internal/nativeassets/data",path.Base(),active,bootstrap.PackageSources());err!=nil {log.Fatal(err)}
 }

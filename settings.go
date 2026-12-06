@@ -8,14 +8,12 @@ import (
 	"net"
 	"net/url"
 	"strings"
-
-	"github.com/gorazana/core/target"
 )
 
 // Settings is the per-installation configuration. Database passwords belong in
 // the private settings file, never in a package manifest or build argument.
 type Settings struct {
-	Mode          target.Mode      `json:"mode"`
+	Mode          string           `json:"mode"`
 	RemoteURL     string           `json:"remote_url,omitempty"`
 	BackendOrigin string           `json:"backend_origin"`
 	Tenant        *TenantSettings  `json:"tenant,omitempty"`
@@ -46,7 +44,7 @@ type WindowSettings struct {
 
 func DefaultSettings(appID string) Settings {
 	return Settings{
-		Mode: target.Local, BackendOrigin: "https://native.invalid",
+		Mode: "local", BackendOrigin: "https://native.invalid",
 		Window:   WindowSettings{Title: appID, Width: 1200, Height: 800},
 		Database: DatabaseSettings{Port: 5432, SSLMode: "verify-full", Schema: "public"},
 	}
@@ -68,19 +66,19 @@ func DecodeSettings(reader io.Reader, appID string) (Settings, error) {
 
 func (s Settings) Validate() error {
 	switch s.Mode {
-	case target.Local, target.Client, target.RemoteDB, target.Synced:
+	case "local", "client", "remote-db", "synced":
 	default:
 		return errors.New("native mode must be local, client, remote-db or synced")
 	}
 	if s.Window.Width < 320 || s.Window.Height < 240 || s.Window.Width > 16384 || s.Window.Height > 16384 || strings.TrimSpace(s.Window.Title) == "" {
 		return errors.New("native window requires a title and dimensions between 320x240 and 16384x16384")
 	}
-	if s.Mode == target.Client || s.Mode == target.Synced {
+	if s.Mode == "client" || s.Mode == "synced" {
 		if _, err := remoteURL(s.RemoteURL); err != nil {
 			return err
 		}
 	}
-	if s.Mode == target.Client {
+	if s.Mode == "client" {
 		if s.Tenant != nil || s.Database.Host != "" || s.Database.Database != "" || s.Database.Password != "" || s.Database.Username != "" {
 			return errors.New("client mode does not accept a local tenant or database")
 		}
@@ -95,7 +93,7 @@ func (s Settings) Validate() error {
 			return errors.New("native tenant needs a nonzero ID and an exact host matching backend_origin")
 		}
 	}
-	if s.Mode == target.RemoteDB {
+	if s.Mode == "remote-db" {
 		db := s.Database
 		if strings.TrimSpace(db.Host) == "" || strings.ContainsAny(db.Host, "/\\\r\n\t ") || db.Port < 1 || db.Port > 65535 || db.Database == "" || db.Username == "" {
 			return errors.New("remote-db requires PostgreSQL host, port, database and username")

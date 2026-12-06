@@ -17,7 +17,7 @@ CSRF checks, module use cases and permissions.
 
 | Owner | Responsibility |
 | --- | --- |
-| Core | Trusted tenant scope, module sync opt-in metadata, small local outbox adapter |
+| Core | Trusted tenant scope, strict module manifests, small local outbox adapter |
 | Module | Stable record ID, revision field, explicit allowed fields and operations, validation, business permissions and conflict policy |
 | Future sync package | Transport, device registration, retry scheduling, feeds/cursors, receipts, conflict workflow and retention |
 | Selected identity provider | Current authenticated account, active tenant membership, credential lifecycle and permission decisions |
@@ -30,28 +30,28 @@ It does not claim to integrate a real session or external identity provider yet.
 
 ## Explicit entity opt-in
 
-A module declares the entities it intends to synchronize in `module.json`:
+The proof declares the entities it intends to synchronize in its native-owned
+`syncproof/testdata/notes/sync.json`, beside the module's schema-2 `module.json`:
 
 ```json
 {
-  "sync": {
-    "entities": [
-      {
-        "key": "note",
-        "idField": "id",
-        "revisionField": "revision",
-        "conflictPolicy": "manual"
-      }
-    ]
-  }
+  "entities": [
+    {
+      "key": "note",
+      "idField": "id",
+      "revisionField": "revision",
+      "conflictPolicy": "manual"
+    }
+  ]
 }
 ```
 
-The surrounding manifest still contains its ordinary module key and metadata.
-An absent `sync` section or empty `entities` list means no opt-in. Entity keys
+The separate manifest contains the ordinary module key and metadata. A missing
+sync declaration or empty `entities` list means no opt-in. Entity keys
 are unique within the module, ID and revision field names are distinct, and
-the policy is exactly `server_wins`, `last_write_wins` or `manual`. Core validates
-the manifest and preserves the declaration in exported catalogue metadata.
+the policy is exactly `server_wins`, `last_write_wins` or `manual`. Native validates
+these four fields; they are not core manifest data. Core keeps only `sync.events`
+for the future sync package.
 
 The declaration is discovery metadata, not permission to copy SQL tables.
 An entity adapter must explicitly serialize allowed fields and call the owning
@@ -59,8 +59,9 @@ module's validation and authorization rules. Account tables, credentials,
 tokens, role grants, audit internals and arbitrary newly added columns must
 never become part of a payload through reflection or table discovery.
 
-The proof loads `syncproof/testdata/notes/module.json` through Core's real strict
-manifest decoder. Its one adapter recognizes only `notes/note` with `id` and
+The proof loads `syncproof/testdata/notes/module.json` through
+`core/module/manifest` and reads `sync.json` through its own strict decoder.
+Its one adapter recognizes only `notes/note` with `id` and
 `revision`. It refuses undeclared modules and entities. Notes carry text and a
 revisioned deletion marker; unknown payload fields, including tenant identity
 claims and file contents, are rejected.
@@ -247,7 +248,7 @@ Local database migration must preserve queued payloads, operation IDs, base
 revisions, receipts and cursors. If an old payload requires transformation,
 transform a not-yet-delivered operation only when its delivery state is known;
 otherwise retain its immutable request and translate at a versioned server
-adapter. Installing a changed manifest does not migrate business data or
+adapter. Installing changed module or sync declarations does not migrate business data or
 authorize a newly opted-in entity. Removing or opting out a module pauses
 delivery and leaves retained local work for an explicit retention/export policy.
 
@@ -270,7 +271,7 @@ Tests use actual disk SQLite, explicit transaction failures and closed/reopened
 connections. They cover offline commit/outbox atomicity; lost acknowledgements;
 immutable operation replay, account switches and concurrent retries; server record/feed/receipt atomicity; local
 record/cursor atomicity; tenant assertions and forged context; denied/revoked
-permissions and credentials; permission outages; manifest opt-out; conflict
+permissions and credentials; permission outages; sync opt-out; conflict
 policies; pending edits; tombstones; and rejection of identity/file payload fields.
 
 This evidence does not establish a production distributed system. Remaining

@@ -26,7 +26,7 @@ func TestPackConsolidatesOnlyActiveModuleIconsAndRejectsDuplicates(t *testing.T)
 	write("modules/productivity/inactive/resources/brand/icons/inactive.svg", "<svg/>")
 	out := filepath.Join(root, "embedded")
 	pack := func() error {
-		return PackAssets(filepath.Join(root, "public"), filepath.Join(root, "core/resources"), out, root, []string{"notes"})
+		return PackAssets(filepath.Join(root, "public"), filepath.Join(root, "core/resources"), out, root, []string{"notes"}, nil)
 	}
 	if err := pack(); err != nil {
 		t.Fatal(err)
@@ -55,10 +55,46 @@ func TestPackRejectsSymlinkInOutputBeforeCreatingDirectories(t *testing.T) {
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := PackAssets(filepath.Join(root, "public"), filepath.Join(root, "resources"), filepath.Join(link, "new"), root, nil); err == nil {
+	if err := PackAssets(filepath.Join(root, "public"), filepath.Join(root, "resources"), filepath.Join(link, "new"), root, nil, nil); err == nil {
 		t.Fatal("accepted symlink in output")
 	}
 	if _, err := os.Stat(filepath.Join(outside, "new")); !os.IsNotExist(err) {
 		t.Fatalf("created directory through output symlink: %v", err)
+	}
+}
+
+func TestPackAcceptsOnlyExplicitLinkedPackageRoots(t *testing.T) {
+	root := t.TempDir()
+	source := t.TempDir()
+	for _, directory := range []string{filepath.Join(root, "public"), filepath.Join(root, "core", "resources"), filepath.Join(root, "modules"), filepath.Join(source, "resources", "brand", "icons")} {
+		if err := os.MkdirAll(directory, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(source, "resources", "brand", "icons", "notes.svg"), []byte("<svg/>"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "modules", "notes")
+	if err := os.Symlink(source, link); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, "embedded")
+	pack := func(sources map[string]string) error {
+		return PackAssets(filepath.Join(root, "public"), filepath.Join(root, "core", "resources"), out, root, []string{"notes"}, sources)
+	}
+	if err := pack(nil); err == nil {
+		t.Fatal("unrecognized package link was accepted")
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("rejected link changed output: %v", err)
+	}
+	if err := pack(map[string]string{"notes": source}); err == nil {
+		t.Fatal("destination path incorrectly authorized a package link")
+	}
+	if err := pack(map[string]string{"notes": link}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(out, "resources", "brand", "icons", "notes.svg")); err != nil || string(data) != "<svg/>" {
+		t.Fatalf("recognized package icon missing: %q, %v", data, err)
 	}
 }

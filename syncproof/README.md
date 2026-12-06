@@ -6,6 +6,11 @@ window, browser or Defender dependency. Core contributes the tenant outbox;
 the server and device logic here will inform a separate future `gorazana/sync`
 package.
 
+The fixture's schema-2 `testdata/notes/module.json` is read with
+`core/module/manifest`. Entity opt-in belongs to the adjacent native-owned
+`sync.json`; it retains the entity key, ID field, revision field and conflict
+policy without adding entity data to the core manifest.
+
 Run the tests and the executable proof from the Native repository:
 
 ```sh

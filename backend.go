@@ -8,6 +8,7 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/http/server"
+	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/target"
 )
 
@@ -30,14 +31,14 @@ func OpenBackend(prepared *Prepared, factory BackendFactory) (*Backend, error) {
 	if err := prepared.Settings.Validate(); err != nil {
 		return nil, err
 	}
-	if prepared.Settings.Mode == target.Client {
+	if prepared.Settings.Mode == "client" {
 		return nil, nil
 	}
 	if factory == nil {
 		return nil, errors.New("native backend factory is required")
 	}
 	options := prepared.TargetOptions()
-	if err := options.Validate(); err != nil {
+	if err := options.Validate(module.NewRegistry(Module())); err != nil {
 		return nil, err
 	}
 	app := factory(options)
