@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_minor) }}
 
 env:
-  CORE_CANDIDATE: 8c610a1288d5522272a0c72e206573a5f4b46ed8
+  CORE_CANDIDATE: 1732258b21761fb34f91f35c1bc6329e2555caa2
 
 jobs:
   verify:
@@ -54,7 +54,7 @@ jobs:
         with:
           go-version: '1.26.11'
           cache-dependency-path: native/go.sum
-      - name: Check out the Core 0.7 candidate CLI
+      - name: Check out the released Core v0.8.0 CLI
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core
@@ -66,7 +66,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: 0a95fb09ae96a57f81c9ff9bb4815b91c695e7d4
+          ref: dfc23ca8cf9508d11d2154e222034e7be2b67aa5
           path: defender
           token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -104,7 +104,7 @@ jobs:
           npm run build
           go run ./cmd/native-assets
           npm run lint
-          npx vitest run modules/platform/native/resources/js/device.test.ts
+          npx vitest run modules/native/resources/js/device.test.ts
           node ../../native/testdata/device-bundle/run.mjs . "$RUNNER_TEMP/native-device-bundle"
           mkdir -p bin
           CGO_ENABLED=1 go build -tags native,production -trimpath -o bin/native ./cmd/native
@@ -140,7 +140,7 @@ jobs:
         with:
           path: native
           persist-credentials: false
-      - name: Check out the Core 0.7 candidate CLI
+      - name: Check out the released Core v0.8.0 CLI
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core
