@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_minor) }}
 
 env:
-  CORE_CANDIDATE: 0cef11e48858ec92db9455328e6e5ff6caa817b3
+  CORE_CANDIDATE: 72d864a1c32a6599acec94aab874291d697ced8b
 
 jobs:
   verify:
