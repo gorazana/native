@@ -6,7 +6,7 @@ import (
 	"runtime"
 
 	"github.com/goravel/framework/contracts/foundation"
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/http/server"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/target"
@@ -54,24 +54,17 @@ func OpenBackend(prepared *Prepared, factory BackendFactory) (*Backend, error) {
 		return nil, err
 	}
 	adapter := OriginOptions{Origin: origin, BackendOrigin: prepared.Settings.BackendOrigin, Tenant: prepared.Settings.Tenant}
-	for _, binding := range app.Bindings() {
-		if binding == contracts.TenantDatabaseProviderBinding || binding == contracts.TenantDirectoryBinding {
-			adapter.TenancyPresent = true
-		}
+	// tenancy.tenants is always bound: core's single-tenant default or an
+	// installed store owner such as Tenancy (ADR-23 R38, R45).
+	service, err := app.Make(tenancy.TenantsBinding)
+	if err != nil {
+		return nil, errors.New("native requires the tenancy.tenants capability")
 	}
-	if adapter.TenancyPresent {
-		service, err := app.Make(contracts.TenantDirectoryBinding)
-		if err != nil {
-			return nil, errors.New("native requires the installed Tenancy directory capability")
-		}
-		adapter.Directory, _ = service.(contracts.TenantDirectory)
-		configuration := app.MakeConfig()
-		adapter.OrganisationMode = configuration.GetString("tenancy.organisation_mode")
-		if id := configuration.GetInt("tenancy.default_organisation_id"); id > 0 {
-			adapter.DefaultTenantID = uint(id)
-		}
-		adapter.LandlordHosts = configuration.GetStringSlice("tenancy.landlord_domains")
+	tenants, ok := service.(tenancy.Tenants)
+	if !ok || missing(tenants) {
+		return nil, errors.New("native requires the tenancy.tenants capability")
 	}
+	adapter.Tenants = tenants
 	handler, err = NewOriginHandler(handler, adapter)
 	if err != nil {
 		return nil, err

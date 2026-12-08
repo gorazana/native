@@ -200,31 +200,22 @@ An alternative identity provider uses its own account-provisioning workflow.
 Native does not choose users, passwords or an owner, and does not copy existing
 web data into a new local database.
 
-If Tenancy is installed, it must be configured for single-organisation mode with
-a persisted default tenant in that datastore. Set `tenant.id`, `tenant.host` and
-a matching HTTPS `backend_origin`. The tenant must be active and own the exact
-host; that host must differ from **every** landlord host. Missing capability,
-missing pin, changed ownership, unavailable tenant or multi-organisation mode
-fails closed. Bare Core and Defender-only applications omit the tenant setting.
+Native runs an application with exactly one tenant: core's default
+(`core.tenant.id`) or an installed store owner such as Tenancy in its
+single-organisation mode. On start-up and on each request Native asks
+`tenancy.Tenants.Single`; several tenants, or an error (for example a
+single-organisation Tenancy whose tenant is not provisioned yet), fail closed
+and are never read as another mode. The tenant must be active and the host of
+`backend_origin` must resolve to it, so an installation (landlord) host or
+another tenant's host is refused. The optional `tenant` setting (`tenant.id`,
+`tenant.host`) pins that tenant and host; a pin that names another tenant is
+refused.
 
-For an initial Tenancy installation, first leave `tenant` absent in Native
-settings, migrate and seed as above, and configure `TENANT_ORGANISATION_MODE`
-as `single`, plus `TENANT_DEFAULT_NAME`, `TENANT_DEFAULT_HOST` and
-`TENANT_DEFAULT_OWNER_EMAIL`. The owner email must identify the seeded landlord
-account; the chosen host must differ from the landlord host. After setting the
-shell variable `tenant_slug` to the chosen slug, provision with:
-
-```sh
-NATIVE_MODE=local ./bin/myapp-native artisan tenant:create \
-  --name "$TENANT_DEFAULT_NAME" --slug "$tenant_slug" \
-  --domain "$TENANT_DEFAULT_HOST" --owner-email "$TENANT_DEFAULT_OWNER_EMAIL"
-NATIVE_MODE=local ./bin/myapp-native artisan tenant:migrate --all
-```
-
-Copy the reported tenant ID and domain into Native's `tenant` settings and set
-the matching `backend_origin`. Keep the single-organisation deployment variables
-configured for later commands and app launches. The usual Tenancy installer
-persists the default pin; Native verifies it rather than selecting a tenant.
+For an initial Tenancy installation, follow Tenancy's README to configure its
+single-organisation mode and provision the tenant with its domain, migrate
+(`migrate:scoped`), then set `backend_origin` to that domain over HTTPS and,
+optionally, the `tenant` pin. Native verifies the tenant rather than
+selecting one.
 
 ## In-process request boundary
 
@@ -235,10 +226,9 @@ recognized for the experimental bridge. It accepts Wails' server-form requests
 and any Origin/Referer, and rejects forwarded-origin headers. Mount this handler
 only in Wails' in-process asset server, never on a TCP listener.
 
-For Tenancy, the public Core `TenantDirectory` verifies the configured pin on
-startup and each request. Mapping the host lets the **normal** Tenancy middleware
-resolve the domain and create its trusted scope; Native never injects tenant
-scope. Cookies, CSRF tokens, permissions and CSP remain the application's own.
+Core's `tenancy.Tenants` verifies the single tenant on startup and each
+request. Mapping the host lets core's **normal** tenant stage resolve the
+domain and create its trusted scope; Native never injects tenant scope. Cookies, CSRF tokens, permissions and CSP remain the application's own.
 Only matching absolute `Location` and `X-Inertia-Location` headers map back to
 the Wails origin. Relative and external redirects are preserved.
 

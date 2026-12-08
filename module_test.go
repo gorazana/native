@@ -32,7 +32,9 @@ func TestDescriptorDeclaresTargetWithoutPreparingOrSelectingIt(t *testing.T) {
 	if entries, _ := os.ReadDir(root); len(entries) != 0 {
 		t.Fatal("descriptor wrote process state")
 	}
-	core := module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":%q,"version":%q,"core":%q,"title":"core.title","summary":"core.summary"}`, manifest.CorePackage, module.CoreVersion, "^"+module.CoreVersion)))
+	// Core provides tenancy.tenants by default (ADR-23 R38, R45); Native
+	// requires it.
+	core := module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":%q,"version":%q,"core":%q,"title":"core.title","summary":"core.summary","provides":[{"capability":"tenancy.tenants","version":"1.0"}]}`, manifest.CorePackage, module.CoreVersion, "^"+module.CoreVersion)))
 	registry := module.NewRegistry(core, first)
 	if err := registry.Err(); err != nil {
 		t.Fatal(err)

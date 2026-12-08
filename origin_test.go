@@ -9,22 +9,26 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
+	tenancyfake "github.com/gorazana/core/contracts/tenancy/fake"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 )
 
-type directoryStub struct {
-	tenant contracts.TenantSummary
-	err    error
+// hostTenants is the tenancy fake of a single-tenant application whose
+// hosts resolve as the test says (the fake's single mode resolves every
+// host to the tenant).
+type hostTenants struct {
+	*tenancyfake.Tenants
+	hosts map[string]scope.TenantID
 }
 
-func (d *directoryStub) Tenant(context.Context, uint) (contracts.TenantSummary, error) {
-	return d.tenant, d.err
-}
-func (*directoryStub) Tenants(context.Context, []uint) (map[uint]contracts.TenantSummary, error) {
-	panic("unexpected batch lookup")
-}
-func (*directoryStub) Search(context.Context, string, int) ([]contracts.TenantSummary, error) {
-	panic("unexpected search")
+func (h hostTenants) Resolve(ctx context.Context, req security.Request) (scope.TenantID, error) {
+	if id, ok := h.hosts[req.Host()]; ok {
+		return id, nil
+	}
+	return 0, errs.New(errs.NotFound, "test.unknown_host", "")
 }
 
 func TestOriginAdapterPreservesRequestSecurityAndMapsRedirects(t *testing.T) {
@@ -95,9 +99,10 @@ func TestOriginRejectsForeignOriginsAndForwardedHeaders(t *testing.T) {
 	}
 }
 
-func TestTenantPinRequiresActiveSingleOrganisationAndDistinctDomain(t *testing.T) {
-	directory := &directoryStub{tenant: contracts.TenantSummary{ID: 7, Status: "active", Domains: []string{"tenant.test"}}}
-	valid := OriginOptions{Origin: "wails://localhost", BackendOrigin: "https://tenant.test", TenancyPresent: true, OrganisationMode: "single", DefaultTenantID: 7, Tenant: &TenantSettings{ID: 7, Host: "tenant.test"}, Directory: directory, LandlordHosts: []string{"landlord.test"}}
+func TestOriginRequiresTheActiveSingleTenantOfTheMappedHost(t *testing.T) {
+	fake := tenancyfake.NewSingleTenants(7, "Tenant")
+	tenants := hostTenants{Tenants: fake, hosts: map[string]scope.TenantID{"tenant.test": 7, "landlord.test": 0, "other.test": 8}}
+	valid := OriginOptions{Origin: "wails://localhost", BackendOrigin: "https://tenant.test", Tenant: &TenantSettings{ID: 7, Host: "tenant.test"}, Tenants: tenants}
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "tenant.test" {
 			t.Fatal("incorrect mapped host")
@@ -113,33 +118,52 @@ func TestTenantPinRequiresActiveSingleOrganisationAndDistinctDomain(t *testing.T
 	if w.Code != 204 {
 		t.Fatal(w.Code)
 	}
-	for _, mutate := range []func(*OriginOptions){
-		func(o *OriginOptions) { o.OrganisationMode = "multi" }, func(o *OriginOptions) { o.DefaultTenantID = 8 }, func(o *OriginOptions) { o.Directory = nil }, func(o *OriginOptions) { o.LandlordHosts = []string{"tenant.test"} }, func(o *OriginOptions) { o.Tenant = nil }, func(o *OriginOptions) { o.TenancyPresent = false },
+	// The pin is optional: Single names the tenant.
+	unpinned := valid
+	unpinned.Tenant = nil
+	if _, err := NewOriginHandler(next, unpinned); err != nil {
+		t.Fatalf("refused an unpinned single tenant: %v", err)
+	}
+	multi := tenancyfake.NewTenants()
+	multi.Add(tenancy.Tenant{ID: 7, Name: "Tenant", Active: true}, "tenant.test")
+	for name, mutate := range map[string]func(*OriginOptions){
+		"several tenants":       func(o *OriginOptions) { o.Tenants = multi },
+		"pin of another tenant": func(o *OriginOptions) { o.Tenant = &TenantSettings{ID: 8, Host: "tenant.test"} },
+		"landlord host":         func(o *OriginOptions) { o.BackendOrigin, o.Tenant = "https://landlord.test", nil },
+		"host of another":       func(o *OriginOptions) { o.BackendOrigin, o.Tenant = "https://other.test", nil },
+		"unknown host":          func(o *OriginOptions) { o.BackendOrigin, o.Tenant = "https://unknown.test", nil },
+		"pin without tenants":   func(o *OriginOptions) { o.Tenants = nil },
 	} {
 		bad := valid
 		mutate(&bad)
 		if _, err := NewOriginHandler(next, bad); err == nil {
-			t.Fatal("accepted invalid tenant configuration")
+			t.Fatalf("%s: accepted invalid tenant configuration", name)
 		}
 	}
-	for _, state := range []string{"suspended", "archived", "", "moving"} {
-		directory.tenant.Status = state
-		if _, err := NewOriginHandler(next, valid); err == nil {
-			t.Fatalf("accepted status %q", state)
-		}
+	inactive := tenancyfake.NewSingleTenants(7, "Tenant")
+	inactive.Add(tenancy.Tenant{ID: 7, Name: "Tenant", Active: false})
+	bad := valid
+	bad.Tenants = hostTenants{Tenants: inactive, hosts: tenants.hosts}
+	if _, err := NewOriginHandler(next, bad); err == nil {
+		t.Fatal("accepted an inactive tenant")
 	}
-	directory.tenant.Status = "active"
-	directory.err = errors.New("lookup unavailable")
+	// Single's error fails the operation that asked; it is never read as
+	// several tenants (ADR-23 R60.1).
+	unavailable := errs.New(errs.Unavailable, "tenancy.single.unavailable", "")
+	fake.FailSingle(unavailable)
+	if _, err := NewOriginHandler(next, valid); !errors.Is(err, unavailable) {
+		t.Fatalf("startup did not fail with Single's error: %v", err)
+	}
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest("GET", "wails://localhost/", nil))
 	if w.Code != 503 {
-		t.Fatal("did not fail closed after lookup failed")
+		t.Fatal("did not fail closed after Single failed")
 	}
-	directory.err = nil
-	directory.tenant.Domains = []string{"other.test"}
+	fake.FailSingle(nil)
+	delete(tenants.hosts, "tenant.test")
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest("GET", "wails://localhost/", nil))
 	if w.Code != 503 {
-		t.Fatal("accepted changed domain ownership")
+		t.Fatal("accepted a host that no longer resolves to the tenant")
 	}
 }

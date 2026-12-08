@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/outbox"
@@ -529,5 +530,34 @@ func TestConcurrentRetriesCommitOneServerMutation(t *testing.T) {
 	var count int
 	if err := s.db.QueryRow("SELECT COUNT(*) FROM syncproof_changes").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("concurrent deliveries duplicated feed: %d, %v", count, err)
+	}
+}
+
+// The server's store is the in-process application's store, reached through
+// core database.Scoped: one server per process, and closing it releases the
+// store for the next.
+func TestServerStoreIsTheApplicationsScopedStore(t *testing.T) {
+	dir := t.TempDir()
+	s := openServer(t, filepath.Join(dir, "server.sqlite"), newAccess(), entityFor(t, "manual"))
+	if _, err := OpenServer(filepath.Join(dir, "second.sqlite"), newAccess(), entityFor(t, "manual")); !errors.Is(err, ErrServerOpen) {
+		t.Fatalf("second server opened beside the first: %v", err)
+	}
+	ctx := scope.WithTenant(t.Context(), 7)
+	db, err := database.Scoped(ctx)
+	if err != nil {
+		t.Fatalf("database.Scoped on the server store: %v", err)
+	}
+	if db.Name("notes_records") != "notes_records" || db.Tenant() != 7 {
+		t.Fatalf("scoped handle = %q, %d", db.Name("notes_records"), db.Tenant())
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	reopened := openServer(t, filepath.Join(dir, "server.sqlite"), newAccess(), entityFor(t, "manual"))
+	if reopened == nil {
+		t.Fatal("store was not released")
 	}
 }

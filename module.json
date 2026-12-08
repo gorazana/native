@@ -7,6 +7,12 @@
   "title": "Native application",
   "summary": "Run the same application through a configured native desktop entry point.",
   "kind": "target",
+  "requires": [
+    {
+      "capability": "tenancy.tenants",
+      "range": "^1"
+    }
+  ],
   "env": [
     {
       "name": "NATIVE_SETTINGS",
