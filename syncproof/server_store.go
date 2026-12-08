@@ -2,6 +2,7 @@ package syncproof
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"sync"
 
@@ -16,6 +17,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 )
 
@@ -48,7 +50,7 @@ func install(s *Server) error {
 		return err
 	}
 	installed.server, installed.previous = s, frameworkfoundation.App
-	frameworkfoundation.App = serverApp{orm: serverORM{db: orm}}
+	frameworkfoundation.App = serverApp{orm: serverORM{db: orm}, stores: serverStores{db: s.db}}
 	return nil
 }
 
@@ -64,14 +66,15 @@ func uninstall(s *Server) {
 
 type serverApp struct {
 	foundation.Application
-	orm serverORM
+	orm    serverORM
+	stores serverStores
 }
 
 func (a serverApp) MakeOrm() contractsorm.Orm        { return a.orm }
 func (serverApp) MakeConfig() contractsconfig.Config { return serverConfig{} }
-func (serverApp) Make(key any) (any, error) {
+func (a serverApp) Make(key any) (any, error) {
 	if key == tenancy.StoresBinding {
-		return serverStores{}, nil
+		return a.stores, nil
 	}
 	return nil, frameworkfoundation.NewBindingNotFoundError(key)
 }
@@ -88,7 +91,9 @@ func (serverConfig) Get(path string, _ ...any) any {
 func (serverConfig) GetString(string, ...string) string { return "" }
 
 // serverStores places every tenant on the server's store.
-type serverStores struct{}
+type serverStores struct{ db *sql.DB }
+
+var _ tenancy.Stores = serverStores{}
 
 func (serverStores) Locate(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
 	if err := ctx.Err(); err != nil {
@@ -98,6 +103,33 @@ func (serverStores) Locate(ctx context.Context, id scope.TenantID) (tenancy.Stor
 		return tenancy.Store{}, ErrInvalid
 	}
 	return tenancy.Store{Connection: serverConnection}, nil
+}
+
+// After walks the tenants the server's store holds: every tenant with a
+// committed change in its feed (each accepted push appends one in the same
+// transaction as its receipt and record), ids ascending after the given id
+// (ADR-23 R61.5). A limit outside 1…1000 is errs.Invalid.
+func (s serverStores) After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if limit < 1 || limit > 1000 {
+		return nil, errs.New(errs.Invalid, "syncproof.tenant.page_limit", "core.errors.invalid")
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT DISTINCT tenant_id FROM syncproof_changes WHERE tenant_id>? ORDER BY tenant_id LIMIT ?", uint64(after), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []scope.TenantID
+	for rows.Next() {
+		var id uint64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, scope.TenantID(id))
+	}
+	return ids, rows.Err()
 }
 
 // serverGrammar is SQLite's grammar without the application JSON service.

@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 
 	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/outbox"
@@ -549,6 +551,28 @@ func TestServerStoreIsTheApplicationsScopedStore(t *testing.T) {
 	}
 	if db.Name("notes_records") != "notes_records" || db.Tenant() != 7 {
 		t.Fatalf("scoped handle = %q, %d", db.Name("notes_records"), db.Tenant())
+	}
+	// Stores.After walks the tenants the store holds, ascending, once each
+	// (ADR-23 R61.5).
+	for _, tenant := range []int{9, 7, 9} {
+		if _, err := s.db.Exec("INSERT INTO syncproof_changes (tenant_id,record_id,revision,text,deleted) VALUES (?,?,1,'',0)", tenant, "r"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stores := serverStores{db: s.db}
+	if ids, err := stores.After(t.Context(), 0, 10); err != nil || !slices.Equal(ids, []scope.TenantID{7, 9}) {
+		t.Fatalf("After(0) = %v, %v", ids, err)
+	}
+	if ids, err := stores.After(t.Context(), 0, 1); err != nil || !slices.Equal(ids, []scope.TenantID{7}) {
+		t.Fatalf("After(0, 1) = %v, %v", ids, err)
+	}
+	if ids, err := stores.After(t.Context(), 7, 10); err != nil || !slices.Equal(ids, []scope.TenantID{9}) {
+		t.Fatalf("After(7) = %v, %v", ids, err)
+	}
+	for _, limit := range []int{0, 1001} {
+		if _, err := stores.After(t.Context(), 0, limit); errs.KindOf(err) != errs.Invalid {
+			t.Fatalf("After limit %d: %v", limit, err)
+		}
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)

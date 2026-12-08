@@ -17,18 +17,27 @@ import (
 )
 
 // hostTenants is the tenancy fake of a single-tenant application whose
-// hosts resolve as the test says (the fake's single mode resolves every
-// host to the tenant).
+// hosts map as the test says (the fake's single mode enters the tenant for
+// every host). A host of tenant 0 is an installation host; a host of a
+// tenant the fake does not hold is entered without a lock, so the check of
+// the entered id itself is what refuses it.
 type hostTenants struct {
 	*tenancyfake.Tenants
 	hosts map[string]scope.TenantID
 }
 
-func (h hostTenants) Resolve(ctx context.Context, req security.Request) (scope.TenantID, error) {
-	if id, ok := h.hosts[req.Host()]; ok {
-		return id, nil
+func (h hostTenants) EnterHost(ctx context.Context, req security.Request) (context.Context, func(), error) {
+	id, ok := h.hosts[req.Host()]
+	switch {
+	case !ok:
+		return nil, nil, errs.New(errs.NotFound, "test.unknown_host", "")
+	case id == 0:
+		return ctx, func() {}, nil
 	}
-	return 0, errs.New(errs.NotFound, "test.unknown_host", "")
+	if found, err := h.Find(ctx, id); err == nil && len(found) == 1 {
+		return h.Enter(ctx, id)
+	}
+	return scope.WithTenant(ctx, id), func() {}, nil
 }
 
 func TestOriginAdapterPreservesRequestSecurityAndMapsRedirects(t *testing.T) {
@@ -113,10 +122,16 @@ func TestOriginRequiresTheActiveSingleTenantOfTheMappedHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if held := fake.Held(7); held != 0 {
+		t.Fatalf("startup check kept the tenant's shared lock: %d holders", held)
+	}
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest("GET", "wails://localhost/", nil))
 	if w.Code != 204 {
 		t.Fatal(w.Code)
+	}
+	if held := fake.Held(7); held != 0 {
+		t.Fatalf("request check kept the tenant's shared lock: %d holders", held)
 	}
 	// The pin is optional: Single names the tenant.
 	unpinned := valid

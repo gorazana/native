@@ -125,7 +125,7 @@ func NewOriginHandler(next http.Handler, options OriginOptions) (http.Handler, e
 
 // checkSingleTenant requires exactly one tenant (Single's error fails the
 // check), the optional pin to name it, the tenant to be active and host to
-// resolve to it (not to the installation or another tenant).
+// enter it (not to the installation or another tenant).
 func checkSingleTenant(ctx context.Context, options OriginOptions, host string) error {
 	id, single, err := options.Tenants.Single(ctx)
 	if err != nil {
@@ -144,10 +144,14 @@ func checkSingleTenant(ctx context.Context, options OriginOptions, host string) 
 	if tenant, ok := found[id]; !ok || tenant.ID != id || !tenant.Active {
 		return errors.New("native single tenant is unavailable")
 	}
-	resolved, err := options.Tenants.Resolve(ctx, hostRequest(host))
+	// EnterHost maps the host and enters its tenant in one call (ADR-23
+	// R61.1); the check needs only the entered id, so release at once.
+	scoped, release, err := options.Tenants.EnterHost(ctx, hostRequest(host))
 	if err != nil {
 		return fmt.Errorf("native mapped host: %w", err)
 	}
+	resolved := scope.From(scoped).Tenant
+	release()
 	if resolved != id {
 		return errors.New("native mapped host does not belong to the single tenant")
 	}
