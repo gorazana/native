@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_minor) }}
 
 env:
-  CORE_CANDIDATE: bcdf471f7ad7280462c42d98a42787fec279bcbc
+  CORE_CANDIDATE: f0229267ed61b86bbf457df93d1ba0747496e6a6
 
 jobs:
   verify:
@@ -66,7 +66,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: d31e770e8c5806b9ea67da9240896b7b29f53049
+          ref: 15eedce3f6aabb1045e40f7af57d3b7e95eccaad
           path: defender
           token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
