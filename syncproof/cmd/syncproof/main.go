@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 
 	"github.com/gorazana/core/kernel/scope"
+	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/native/syncproof"
 )
 
@@ -28,8 +29,10 @@ func (fixtureAccess) Authenticate(_ context.Context, credential string) (syncpro
 	}
 }
 
-func (fixtureAccess) Allows(ctx context.Context, actor uint, permission string) (bool, error) {
-	if scope.From(ctx).Tenant != 7 || (actor != 41 && actor != 42) {
+// Allows implements security.Permissions from the trusted kernel scope.
+func (fixtureAccess) Allows(ctx context.Context, permission string, _ ...subject.Ref) (bool, error) {
+	current := scope.From(ctx)
+	if current.Tenant != 7 || (current.Actor.ID != 41 && current.Actor.ID != 42) {
 		return false, nil
 	}
 	switch permission {
@@ -38,6 +41,19 @@ func (fixtureAccess) Allows(ctx context.Context, actor uint, permission string) 
 	default:
 		return false, nil
 	}
+}
+
+func (a fixtureAccess) AllowsEach(ctx context.Context, permissions []string) (map[string]bool, error) {
+	allowed := make(map[string]bool, len(permissions))
+	for _, permission := range permissions {
+		allowed[permission], _ = a.Allows(ctx, permission)
+	}
+	return allowed, nil
+}
+
+func (a fixtureAccess) Where(ctx context.Context, permission string) ([]string, bool, error) {
+	all, err := a.Allows(ctx, permission)
+	return nil, all, err
 }
 
 type report struct {

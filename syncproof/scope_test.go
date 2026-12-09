@@ -25,6 +25,7 @@ func TestAuthenticatePublishesTrustedKernelScope(t *testing.T) {
 	}
 	want := incoming
 	want.Tenant = 7
+	want.Actor = scope.Actor{ID: 41, Kind: scope.User}
 	if got := scope.From(authenticated); got != want {
 		t.Fatalf("authenticated scope = %#v, want %#v", got, want)
 	}

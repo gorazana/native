@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release_minor) }}
 
 env:
-  CORE_CANDIDATE: 5a81469f6c5df92ae80b14c9a0dd50acb247d554
+  CORE_CANDIDATE: f0229267ed61b86bbf457df93d1ba0747496e6a6
 
 jobs:
   verify:
@@ -54,7 +54,7 @@ jobs:
         with:
           go-version: '1.26.11'
           cache-dependency-path: native/go.sum
-      - name: Check out the released Core v0.8.0 CLI
+      - name: Check out the Core v0.9.0 candidate CLI
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core
@@ -62,11 +62,11 @@ jobs:
           path: core
           token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
-      - name: Check out the optional identity provider for the login fixture
+      - name: Check out the step-14 Defender for the login fixture
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: aeec8c94a63092f98e412f16ceb94c1f2c1caca1
+          ref: 19b73f7ad8c196c4585f6c13a7fef2a0b6cf991c
           path: defender
           token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -140,7 +140,7 @@ jobs:
         with:
           path: native
           persist-credentials: false
-      - name: Check out the released Core v0.8.0 CLI
+      - name: Check out the Core v0.9.0 candidate CLI
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core

@@ -9,7 +9,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/module/manifest"
 	"github.com/gorazana/core/outbox"
 )
@@ -73,10 +73,11 @@ type Principal struct{ TenantID, ActorID uint }
 
 // Access is a trusted server adapter. Authenticate must validate credential
 // expiry, revocation, active membership and tenant availability on EVERY call.
-// Allows is Core's neutral PermissionChecker contract, with no provider import.
+// Permissions is Core's neutral security.Permissions port, with no provider
+// import; it reads the tenant and actor from the trusted kernel scope.
 type Access interface {
 	Authenticate(context.Context, string) (Principal, error)
-	contracts.PermissionChecker
+	security.Permissions
 }
 
 type Record struct {

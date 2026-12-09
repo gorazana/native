@@ -25,7 +25,8 @@ CSRF checks, module use cases and permissions.
 | Native target | Local database and settings paths, connectivity/lifecycle signals and optional device UI |
 
 No layer imports Defender as a requirement. The proof server uses Core's neutral
-`contracts.PermissionChecker` through an explicitly supplied trusted adapter.
+`security.Permissions` port through an explicitly supplied trusted adapter; the
+authenticated tenant and actor reach it through the kernel scope.
 It does not claim to integrate a real session or external identity provider yet.
 
 ## Explicit entity opt-in
@@ -129,7 +130,7 @@ it must equal that authenticated tenant. SQL queries use the authenticated value
 Entity payloads contain no accepted actor or tenant selector. The proof also
 overrides any incoming tenant context with the authenticated tenant.
 
-Every push authenticates again and asks the current `PermissionChecker` for
+Every push authenticates again and asks the current `security.Permissions` for
 the operation's permission. This check occurs before receipt lookup, so an old
 successful receipt does not bypass a later revocation. Notes writes require
 `notes.write`, deletion requires `notes.delete`, and both also require

@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
-	"strings"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/kernel/scope"
 )
 
 // PlatformOrigin mirrors the pinned Wails v3.0.0 platform asset origins.
@@ -29,19 +29,23 @@ func PlatformOrigin(platform string) (string, error) {
 }
 
 type OriginOptions struct {
-	Origin           string
-	BackendOrigin    string
-	TenancyPresent   bool
-	OrganisationMode string
-	DefaultTenantID  uint
-	Tenant           *TenantSettings
-	LandlordHosts    []string
-	Directory        contracts.TenantDirectory
+	Origin        string
+	BackendOrigin string
+	// Tenant optionally pins the single tenant's id and host; when set it
+	// must name the tenant tenancy.Tenants.Single reports.
+	Tenant *TenantSettings
+	// Tenants is the application's tenancy.tenants (core's default or an
+	// installed store owner). OpenBackend always sets it; without it no
+	// tenant is checked and no pin is accepted.
+	Tenants tenancy.Tenants
 }
 
 // NewOriginHandler maps exactly one Wails origin to the configured application
-// host. The ordinary tenancy middleware resolves the mapped domain, performs
-// availability checks and installs the tenant in the request scope.
+// host. The application must run exactly one tenant (tenancy.Tenants.Single,
+// ADR-23 R60.1); an error of Single fails the check that asked and is never
+// read as several tenants. The mapped host must resolve to that tenant, which
+// must be active. Core's tenant stage then resolves the mapped host and
+// installs the tenant in the request scope; Native never injects it.
 // Mount it only in Wails' in-process asset server, never on a TCP listener:
 // Wails removes URL.Scheme/Host after validating the WebView URI and retains
 // Request.Host. Both that server-form request and a full exact URL are accepted.
@@ -53,7 +57,6 @@ func NewOriginHandler(next http.Handler, options OriginOptions) (http.Handler, e
 		pin := *options.Tenant
 		options.Tenant = &pin
 	}
-	options.LandlordHosts = append([]string(nil), options.LandlordHosts...)
 	source, err := exactOrigin(options.Origin)
 	if err != nil {
 		return nil, err
@@ -65,20 +68,12 @@ func NewOriginHandler(next http.Handler, options OriginOptions) (http.Handler, e
 	if err != nil || backend.Scheme != "https" {
 		return nil, errors.New("native mapped origin must be an exact HTTPS origin")
 	}
-	if options.TenancyPresent {
-		if options.OrganisationMode != "single" || options.DefaultTenantID == 0 || options.Tenant == nil || options.Tenant.ID != options.DefaultTenantID || options.Tenant.Host != backend.Host || missing(options.Directory) {
-			return nil, errors.New("native Tenancy requires single-organisation mode, a matching persisted default tenant and a directory")
-		}
-		for _, landlord := range options.LandlordHosts {
-			if strings.EqualFold(landlord, backend.Hostname()) || strings.EqualFold(landlord, backend.Host) {
-				return nil, errors.New("native tenant host must be distinct from every landlord host")
-			}
-		}
-		if err := checkPinnedTenant(context.Background(), options); err != nil {
+	if !missing(options.Tenants) {
+		if err := checkSingleTenant(context.Background(), options, backend.Host); err != nil {
 			return nil, err
 		}
-	} else if options.Tenant != nil || options.DefaultTenantID != 0 || !missing(options.Directory) {
-		return nil, errors.New("native tenant pin supplied without an installed Tenancy capability")
+	} else if options.Tenant != nil {
+		return nil, errors.New("native tenant pin supplied without the tenancy.tenants capability")
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL == nil || r.Host != source.Host || (r.URL.Scheme != "" || r.URL.Host != "") && (r.URL.Scheme != source.Scheme || r.URL.Host != source.Host) || r.URL.User != nil || r.URL.Opaque != "" || r.URL.Fragment != "" {
@@ -108,8 +103,8 @@ func NewOriginHandler(next http.Handler, options OriginOptions) (http.Handler, e
 				return
 			}
 		}
-		if options.TenancyPresent {
-			if err := checkPinnedTenant(r.Context(), options); err != nil {
+		if !missing(options.Tenants) {
+			if err := checkSingleTenant(r.Context(), options, backend.Host); err != nil {
 				http.Error(w, "native tenant unavailable", http.StatusServiceUnavailable)
 				return
 			}
@@ -128,21 +123,49 @@ func NewOriginHandler(next http.Handler, options OriginOptions) (http.Handler, e
 	}), nil
 }
 
-func checkPinnedTenant(ctx context.Context, options OriginOptions) error {
-	tenant, err := options.Directory.Tenant(ctx, options.Tenant.ID)
+// checkSingleTenant requires exactly one tenant (Single's error fails the
+// check), the optional pin to name it, the tenant to be active and host to
+// enter it (not to the installation or another tenant).
+func checkSingleTenant(ctx context.Context, options OriginOptions, host string) error {
+	id, single, err := options.Tenants.Single(ctx)
 	if err != nil {
-		return fmt.Errorf("native pinned tenant lookup: %w", err)
+		return fmt.Errorf("native single tenant: %w", err)
 	}
-	if tenant.ID != options.Tenant.ID || tenant.Status != "active" {
-		return errors.New("native pinned tenant is unavailable")
+	if !single || id == 0 {
+		return errors.New("native requires an application that runs exactly one tenant")
 	}
-	for _, host := range tenant.Domains {
-		if host == options.Tenant.Host {
-			return nil
-		}
+	if options.Tenant != nil && (scope.TenantID(options.Tenant.ID) != id || options.Tenant.Host != host) {
+		return errors.New("native tenant pin does not name the application's single tenant")
 	}
-	return errors.New("native pinned host does not belong to the default tenant")
+	found, err := options.Tenants.Find(ctx, id)
+	if err != nil {
+		return fmt.Errorf("native single tenant lookup: %w", err)
+	}
+	if tenant, ok := found[id]; !ok || tenant.ID != id || !tenant.Active {
+		return errors.New("native single tenant is unavailable")
+	}
+	// EnterHost maps the host and enters its tenant in one call (ADR-23
+	// R61.1); the check needs only the entered id, so release at once.
+	scoped, release, err := options.Tenants.EnterHost(ctx, hostRequest(host))
+	if err != nil {
+		return fmt.Errorf("native mapped host: %w", err)
+	}
+	resolved := scope.From(scoped).Tenant
+	release()
+	if resolved != id {
+		return errors.New("native mapped host does not belong to the single tenant")
+	}
+	return nil
 }
+
+// hostRequest is the security.Request of the mapped host alone: no header,
+// cookie or session takes part in resolving it.
+type hostRequest string
+
+func (h hostRequest) Host() string        { return string(h) }
+func (hostRequest) Header(string) string  { return "" }
+func (hostRequest) Cookie(string) string  { return "" }
+func (hostRequest) Session(string) string { return "" }
 
 func missing(value any) bool {
 	if value == nil {

@@ -7,22 +7,27 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math"
 	"strings"
+	"sync"
 
+	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/outbox"
 )
 
 // Server owns authoritative revisions, receipts and its tenant change feed.
-// Calls are in-process; this experiment creates no network listener.
+// Calls are in-process; this experiment creates no network listener. Tenant
+// rows are read and written through core database.Scoped on the tenant that
+// authenticate placed in scope (ADR-23 R47).
 type Server struct {
-	db     *sql.DB
-	access Access
-	entity Entity
+	db        *sql.DB // the store; its schema is created by OpenServer
+	access    Access
+	entity    Entity
+	closeOnce sync.Once
+	closeErr  error
 }
 
 func OpenServer(path string, access Access, entity Entity) (*Server, error) {
@@ -43,10 +48,22 @@ func OpenServer(path string, access Access, entity Entity) (*Server, error) {
 			return nil, err
 		}
 	}
-	return &Server{db: db, access: access, entity: entity}, nil
+	s := &Server{db: db, access: access, entity: entity}
+	if err := install(s); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
-func (s *Server) Close() error { return s.db.Close() }
+// Close uninstalls the server's store and closes it. It is idempotent.
+func (s *Server) Close() error {
+	s.closeOnce.Do(func() {
+		uninstall(s)
+		s.closeErr = s.db.Close()
+	})
+	return s.closeErr
+}
 
 func (s *Server) authenticate(ctx context.Context, credential string, expectedTenant uint) (context.Context, Principal, error) {
 	p, err := s.access.Authenticate(ctx, credential)
@@ -59,11 +76,14 @@ func (s *Server) authenticate(ctx context.Context, credential string, expectedTe
 	if expectedTenant != p.TenantID {
 		return nil, Principal{}, ErrForbidden
 	}
-	return scope.WithTenant(ctx, scope.TenantID(p.TenantID)), p, nil
+	ctx = scope.WithTenant(ctx, scope.TenantID(p.TenantID))
+	return scope.WithActor(ctx, scope.Actor{ID: scope.ActorID(p.ActorID), Kind: scope.User}), p, nil
 }
 
-func (s *Server) authorize(ctx context.Context, p Principal, permission string) error {
-	allowed, err := s.access.Allows(ctx, p.ActorID, permission)
+// authorize asks security.Permissions about the tenant and actor that
+// authenticate placed in the trusted kernel scope.
+func (s *Server) authorize(ctx context.Context, permission string) error {
+	allowed, err := s.access.Allows(ctx, permission)
 	if err != nil {
 		return err
 	}
@@ -125,45 +145,61 @@ func (s *Server) Push(ctx context.Context, credential string, request PushReques
 	if err != nil {
 		return Result{}, err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Result{}, err
-	}
-	defer tx.Rollback()
 	permission := "notes.write"
 	if change.Operation == outbox.Delete {
 		permission = "notes.delete"
 	}
-	if err := s.authorize(ctx, p, permission); err != nil {
+	if err := s.authorize(ctx, permission); err != nil {
 		return Result{}, err
 	}
 	// Every result contains an authoritative snapshot, including conflicts
 	// and old receipts. Write permission alone must not disclose that data.
-	if err := s.authorize(ctx, p, "notes.read"); err != nil {
+	if err := s.authorize(ctx, "notes.read"); err != nil {
 		return Result{}, err
 	}
 	hash, err := fingerprint(change)
 	if err != nil {
 		return Result{}, err
 	}
-	var priorHash string
-	var priorActor uint
-	var receipt []byte
-	err = tx.QueryRowContext(ctx, "SELECT actor_id,fingerprint,result FROM syncproof_receipts WHERE tenant_id=? AND change_id=?", p.TenantID, change.ID).Scan(&priorActor, &priorHash, &receipt)
-	if err == nil {
-		if priorActor != p.ActorID || priorHash != hash {
+	db, err := database.Scoped(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	var result Result
+	err = db.Transaction(func(tx database.Tx) error {
+		var err error
+		result, err = s.apply(tx, p, change, text, hash)
+		return err
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	return result, nil
+}
+
+// apply records one change in tx: an existing receipt answers again, else
+// the record, change feed and receipt are written together.
+func (s *Server) apply(tx database.Tx, p Principal, change outbox.Change, text, hash string) (Result, error) {
+	tenant := tx.Tenant()
+	var receipts []struct {
+		ActorID     uint
+		Fingerprint string
+		Result      []byte
+	}
+	if err := tx.Raw("SELECT actor_id,fingerprint,result FROM "+tx.Name("syncproof_receipts")+" WHERE tenant_id=? AND change_id=?", tenant, change.ID).Scan(&receipts); err != nil {
+		return Result{}, err
+	}
+	if len(receipts) > 0 {
+		if receipts[0].ActorID != p.ActorID || receipts[0].Fingerprint != hash {
 			return Result{}, ErrReplay
 		}
 		var result Result
-		if err := json.Unmarshal(receipt, &result); err != nil {
+		if err := json.Unmarshal(receipts[0].Result, &result); err != nil {
 			return Result{}, err
 		}
 		return result, nil
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return Result{}, err
-	}
-	current, err := recordOrNew(ctx, tx, p.TenantID, change.RecordID)
+	current, err := serverRecord(tx, change.RecordID)
 	if err != nil {
 		return Result{}, err
 	}
@@ -187,59 +223,69 @@ func (s *Server) Push(ctx context.Context, credential string, request PushReques
 			return Result{}, ErrInvalid
 		}
 		result.Record = Record{ID: change.RecordID, Revision: current.Revision + 1, Text: text, Deleted: change.Operation == outbox.Delete}
-		if err := saveRecord(ctx, tx, p.TenantID, result.Record); err != nil {
+		r := result.Record
+		if _, err := tx.Exec(`INSERT INTO `+tx.Name("notes_records")+` (tenant_id,id,revision,text,deleted) VALUES (?,?,?,?,?)
+			ON CONFLICT(tenant_id,id) DO UPDATE SET revision=excluded.revision,text=excluded.text,deleted=excluded.deleted
+			WHERE excluded.revision>=`+tx.Name("notes_records")+`.revision`, tenant, r.ID, r.Revision, r.Text, r.Deleted); err != nil {
 			return Result{}, err
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO syncproof_changes (tenant_id,record_id,revision,text,deleted) VALUES (?,?,?,?,?)", p.TenantID, result.Record.ID, result.Record.Revision, result.Record.Text, result.Record.Deleted); err != nil {
+		if _, err := tx.Exec("INSERT INTO "+tx.Name("syncproof_changes")+" (tenant_id,record_id,revision,text,deleted) VALUES (?,?,?,?,?)", tenant, r.ID, r.Revision, r.Text, r.Deleted); err != nil {
 			return Result{}, err
 		}
 	}
-	receipt, err = json.Marshal(result)
+	receipt, err := json.Marshal(result)
 	if err != nil {
 		return Result{}, err
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO syncproof_receipts (tenant_id,actor_id,change_id,fingerprint,result) VALUES (?,?,?,?,?)", p.TenantID, p.ActorID, change.ID, hash, receipt); err != nil {
-		return Result{}, err
-	}
-	if err := tx.Commit(); err != nil {
+	if _, err := tx.Exec("INSERT INTO "+tx.Name("syncproof_receipts")+" (tenant_id,actor_id,change_id,fingerprint,result) VALUES (?,?,?,?,?)", tenant, p.ActorID, change.ID, hash, receipt); err != nil {
 		return Result{}, err
 	}
 	return result, nil
 }
 
+// serverRecord reads the tenant's record id, or a new one at revision 0.
+func serverRecord(tx database.Tx, id string) (Record, error) {
+	var rows []Record
+	if err := tx.Raw("SELECT id,revision,text,deleted FROM "+tx.Name("notes_records")+" WHERE tenant_id=? AND id=?", tx.Tenant(), id).Scan(&rows); err != nil {
+		return Record{}, err
+	}
+	if len(rows) == 0 {
+		return Record{ID: id}, nil
+	}
+	return rows[0], nil
+}
+
 // Pull returns a bounded page of committed changes in the authenticated tenant.
 // A cursor is only a feed offset: it does not confer identity or permissions.
 func (s *Server) Pull(ctx context.Context, credential string, request PullRequest) (Page, error) {
-	ctx, p, err := s.authenticate(ctx, credential, request.TenantID)
+	ctx, _, err := s.authenticate(ctx, credential, request.TenantID)
 	if err != nil {
 		return Page{}, err
 	}
 	if request.After < 0 {
 		return Page{}, ErrInvalid
 	}
-	if err := s.authorize(ctx, p, "notes.read"); err != nil {
+	if err := s.authorize(ctx, "notes.read"); err != nil {
 		return Page{}, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT sequence,record_id,revision,text,deleted FROM syncproof_changes WHERE tenant_id=? AND sequence>? ORDER BY sequence LIMIT 100", p.TenantID, request.After)
+	db, err := database.Scoped(ctx)
 	if err != nil {
 		return Page{}, err
 	}
-	page := Page{Cursor: request.After, Records: make([]Record, 0)}
-	for rows.Next() {
-		var r Record
-		if err := rows.Scan(&page.Cursor, &r.ID, &r.Revision, &r.Text, &r.Deleted); err != nil {
-			rows.Close()
-			return Page{}, err
-		}
-		page.Records = append(page.Records, r)
+	var rows []struct {
+		Sequence int64
+		Record
 	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
+	if err := db.Raw("SELECT sequence,record_id AS id,revision,text,deleted FROM "+db.Name("syncproof_changes")+" WHERE tenant_id=? AND sequence>? ORDER BY sequence LIMIT 100", db.Tenant(), request.After).Scan(&rows); err != nil {
 		return Page{}, err
+	}
+	page := Page{Cursor: request.After, Records: make([]Record, 0, len(rows))}
+	for _, row := range rows {
+		page.Cursor = row.Sequence
+		page.Records = append(page.Records, row.Record)
 	}
 	for range page.Records {
-		if err := s.authorize(ctx, p, "notes.read"); err != nil {
+		if err := s.authorize(ctx, "notes.read"); err != nil {
 			return Page{}, err
 		}
 	}

@@ -5,10 +5,14 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 
+	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
+	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/outbox"
 )
 
@@ -42,14 +46,31 @@ func (a *testAccess) Authenticate(_ context.Context, credential string) (Princip
 	return Principal{}, ErrUnauthenticated
 }
 
-func (a *testAccess) Allows(ctx context.Context, actor uint, permission string) (bool, error) {
+func (a *testAccess) Allows(ctx context.Context, permission string, _ ...subject.Ref) (bool, error) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	if a.failure != nil {
 		return false, a.failure
 	}
-	tenant := scope.From(ctx).Tenant
-	return tenant != 0 && a.grants[grant{uint(tenant), actor, permission}], nil
+	current := scope.From(ctx)
+	return current.Tenant != 0 && current.Actor.ID != 0 && a.grants[grant{uint(current.Tenant), uint(current.Actor.ID), permission}], nil
+}
+
+func (a *testAccess) AllowsEach(ctx context.Context, permissions []string) (map[string]bool, error) {
+	allowed := make(map[string]bool, len(permissions))
+	for _, permission := range permissions {
+		ok, err := a.Allows(ctx, permission)
+		if err != nil {
+			return nil, err
+		}
+		allowed[permission] = ok
+	}
+	return allowed, nil
+}
+
+func (a *testAccess) Where(ctx context.Context, permission string) ([]string, bool, error) {
+	all, err := a.Allows(ctx, permission)
+	return nil, all, err
 }
 
 func (a *testAccess) allow(tenant, actor uint, permission string, allowed bool) {
@@ -511,5 +532,56 @@ func TestConcurrentRetriesCommitOneServerMutation(t *testing.T) {
 	var count int
 	if err := s.db.QueryRow("SELECT COUNT(*) FROM syncproof_changes").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("concurrent deliveries duplicated feed: %d, %v", count, err)
+	}
+}
+
+// The server's store is the in-process application's store, reached through
+// core database.Scoped: one server per process, and closing it releases the
+// store for the next.
+func TestServerStoreIsTheApplicationsScopedStore(t *testing.T) {
+	dir := t.TempDir()
+	s := openServer(t, filepath.Join(dir, "server.sqlite"), newAccess(), entityFor(t, "manual"))
+	if _, err := OpenServer(filepath.Join(dir, "second.sqlite"), newAccess(), entityFor(t, "manual")); !errors.Is(err, ErrServerOpen) {
+		t.Fatalf("second server opened beside the first: %v", err)
+	}
+	ctx := scope.WithTenant(t.Context(), 7)
+	db, err := database.Scoped(ctx)
+	if err != nil {
+		t.Fatalf("database.Scoped on the server store: %v", err)
+	}
+	if db.Name("notes_records") != "notes_records" || db.Tenant() != 7 {
+		t.Fatalf("scoped handle = %q, %d", db.Name("notes_records"), db.Tenant())
+	}
+	// Stores.After walks the tenants the store holds, ascending, once each
+	// (ADR-23 R61.5).
+	for _, tenant := range []int{9, 7, 9} {
+		if _, err := s.db.Exec("INSERT INTO syncproof_changes (tenant_id,record_id,revision,text,deleted) VALUES (?,?,1,'',0)", tenant, "r"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stores := serverStores{db: s.db}
+	if ids, err := stores.After(t.Context(), 0, 10); err != nil || !slices.Equal(ids, []scope.TenantID{7, 9}) {
+		t.Fatalf("After(0) = %v, %v", ids, err)
+	}
+	if ids, err := stores.After(t.Context(), 0, 1); err != nil || !slices.Equal(ids, []scope.TenantID{7}) {
+		t.Fatalf("After(0, 1) = %v, %v", ids, err)
+	}
+	if ids, err := stores.After(t.Context(), 7, 10); err != nil || !slices.Equal(ids, []scope.TenantID{9}) {
+		t.Fatalf("After(7) = %v, %v", ids, err)
+	}
+	for _, limit := range []int{0, 1001} {
+		if _, err := stores.After(t.Context(), 0, limit); errs.KindOf(err) != errs.Invalid {
+			t.Fatalf("After limit %d: %v", limit, err)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	reopened := openServer(t, filepath.Join(dir, "server.sqlite"), newAccess(), entityFor(t, "manual"))
+	if reopened == nil {
+		t.Fatal("store was not released")
 	}
 }

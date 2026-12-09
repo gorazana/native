@@ -4,9 +4,11 @@ go 1.26.11
 
 require (
 	github.com/goravel/framework v1.18.0
-	github.com/gorazana/core v0.8.0
+	github.com/goravel/sqlite v1.18.0
+	github.com/gorazana/core v0.8.3-0.20261209022815-f0229267ed61
 	github.com/ncruces/go-sqlite3 v0.25.0
 	github.com/wailsapp/wails/v3 v3.0.0
+	gorm.io/gorm v1.31.2
 )
 
 require (
@@ -52,7 +54,6 @@ require (
 	github.com/goravel/inertia v1.18.0 // indirect
 	github.com/goravel/postgres v1.18.0 // indirect
 	github.com/goravel/redis v1.18.0 // indirect
-	github.com/goravel/sqlite v1.18.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
@@ -128,6 +129,5 @@ require (
 	google.golang.org/grpc v1.83.2 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gorm.io/driver/postgres v1.6.0 // indirect
-	gorm.io/gorm v1.31.2 // indirect
 	gorm.io/plugin/dbresolver v1.6.2 // indirect
 )
