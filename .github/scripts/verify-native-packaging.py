@@ -78,7 +78,12 @@ def main() -> None:
         home.mkdir()
         runtime_env = dict(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "config"), LOCALAPPDATA=str(home / "data"),
                            XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"), XDG_DATA_HOME=str(home / "data"),
-                           NATIVE_SETTINGS="", NATIVE_MODE="", NATIVE_REMOTE_URL="", DISPLAY="", WAYLAND_DISPLAY="")
+                           NATIVE_SETTINGS="", NATIVE_MODE="", NATIVE_REMOTE_URL="", DISPLAY="", WAYLAND_DISPLAY="",
+                           # The proof app installs Native alone: no security
+                           # provider. A packaged app runs with APP_ENV=production,
+                           # where core v0.9.0 refuses open mode unless the
+                           # operator opts in (core upgrade guide, R59.5).
+                           CORE_SECURITY_OPEN="true")
         if args.mode == "synced":
             # Satisfy mode validation without a mode override or existing
             # settings. Artisan migration uses SQLite and does not connect to
