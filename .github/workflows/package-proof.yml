@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/core
-          ref: 0d02cde0bf09cbdff640c3e6e86336d240646616
+          ref: bcdf471f7ad7280462c42d98a42787fec279bcbc
           path: core
           token: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN || github.token }}
           persist-credentials: false

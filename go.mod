@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/goravel/framework v1.18.0
 	github.com/goravel/sqlite v1.18.0
-	github.com/gorazana/core v0.8.3-0.20261208200501-0d02cde0bf09
+	github.com/gorazana/core v0.8.3-0.20261209015736-bcdf471f7ad7
 	github.com/ncruces/go-sqlite3 v0.25.0
 	github.com/wailsapp/wails/v3 v3.0.0
 	gorm.io/gorm v1.31.2
